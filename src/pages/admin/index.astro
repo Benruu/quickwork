@@ -1,0 +1,96 @@
+---
+// Admin · Inicio
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import StatCard from '../../components/ui/StatCard.astro';
+import Avatar from '../../components/ui/Avatar.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import { HOY, conteoPorEstado, cuentas, nombre, profesionistasPendientes, solicitudes } from '../../lib/datos';
+import { fechaConDia, fechaCorta, hora } from '../../lib/formato';
+
+const todas = solicitudes();
+const conteo = conteoPorEstado(todas);
+const enEspera = todas.filter((s) => s.estado === 'en_espera');
+const pendientes = profesionistasPendientes();
+const activas = cuentas().filter((c) => c.estado === 'activa' || c.estado === 'aprobada');
+const ACTIVIDAD = [
+  { estado: 'por_confirmar' as const, texto: 'Alejandro Ramírez envió la cotización de QW-2048.', cuando: 'Ayer, 18:40' },
+  { estado: 'confirmado' as const, texto: 'Luis Herrera pagó la cotización de QW-2041.', cuando: 'Hace 2 días' },
+  { estado: 'completado' as const, texto: 'Ricardo Santos subió la evidencia de QW-1982.', cuando: '22 sep' },
+  { estado: 'denegada' as const, texto: 'Se denegó QW-2045: solicitud duplicada.', cuando: '5 oct' },
+];
+---
+<PanelLayout rol="admin" activo="inicio" ruta="Inicio">
+  <PageHeader titulo="Resumen de la plataforma" descripcion="Lo que necesita tu atención hoy.">
+    <span slot="accion" class="chip chip-gris"><Icon name="calendar" size={14} />{fechaConDia(HOY)}</span>
+  </PageHeader>
+
+  <div class="grid-4">
+    <StatCard titulo="Solicitudes en espera" valor={conteo.en_espera} icono="clipboard" detalle="Esperan tu revisión" />
+    <StatCard titulo="Profesionistas por validar" valor={pendientes.length} icono="shield-check" detalle="Con documentos enviados" />
+    <StatCard titulo="Servicios activos" valor={conteo.confirmado + conteo.en_curso} icono="briefcase" detalle={`${conteo.confirmado} confirmados · ${conteo.en_curso} en curso`} />
+    <StatCard titulo="Cuentas activas" valor={activas.length} icono="users" detalle="Clientes, profesionistas y admins" />
+  </div>
+
+  <div class="dos">
+    <section class="card" style="overflow: hidden">
+      <div class="row between cabeza">
+        <div class="stack gap-4"><h2 class="h2">Solicitudes que esperan revisión</h2><span class="small muted">Al aceptarlas le llegan al profesionista para que cotice.</span></div>
+        <a href="/admin/solicitudes?f=en_espera" class="small nowrap">Ver todas</a>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Folio</th><th>Servicio</th><th>Cliente → Profesionista</th><th class="num">Acciones</th></tr></thead>
+          <tbody>
+            {enEspera.map((s) => (
+              <tr>
+                <td class="strong nowrap"><a href={`/admin/solicitudes/${s.folio}`}>{s.folio}</a></td>
+                <td><span class="strong" style="font-weight: 500">{s.titulo}</span><br /><span class="tiny muted">{s.oficio} · {fechaCorta(s.creada)}, {hora(s.creada)}</span></td>
+                <td>{nombre(s.clienteId)} → {nombre(s.profesionistaId)}</td>
+                <td class="num">
+                  <div class="row gap-8" style="justify-content: flex-end">
+                    <form method="post" action="/api/solicitudes/estado"><input type="hidden" name="folio" value={s.folio} /><input type="hidden" name="nuevo" value="por_cotizar" /><input type="hidden" name="volver" value="/admin" /><button class="btn btn-primary btn-sm">Aceptar</button></form>
+                    <a href={`/admin/solicitudes/${s.folio}#cambiar-fase`} class="btn btn-secondary btn-sm">Denegar</a>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="stack gap-20">
+      <section class="card card-pad stack gap-16">
+        <div class="row between"><h2 class="h2">Profesionistas por validar</h2><Chip tono="azul">{pendientes.length}</Chip></div>
+        {pendientes.map((p, i) => (
+          <>
+            {i > 0 && <hr class="divider" />}
+            <div class="row gap-12">
+              <Avatar nombre={p.nombre} size={38} />
+              <span class="stack" style="flex: 1"><span class="strong small">{p.nombre}</span><span class="tiny muted">{p.oficio} · {fechaCorta(p.alta)}</span></span>
+              <a href={`/admin/validaciones?id=${p.id}`} class="btn btn-secondary btn-sm">Revisar</a>
+            </div>
+          </>
+        ))}
+      </section>
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Actividad reciente</h2>
+        {ACTIVIDAD.map((a) => (
+          <div class="stack gap-6">
+            <Chip estado={a.estado} class="chip-inicio" />
+            <span class="small">{a.texto} <span class="muted">· {a.cuando}</span></span>
+          </div>
+        ))}
+      </section>
+    </div>
+  </div>
+</PanelLayout>
+
+<style>
+  .dos { display: grid; grid-template-columns: minmax(0, 1fr) 386px; gap: 20px; align-items: start; }
+  .cabeza { padding: 20px 24px; gap: 12px; }
+  .gap-6 { gap: 6px; }
+  :global(.chip-inicio) { align-self: flex-start; }
+</style>

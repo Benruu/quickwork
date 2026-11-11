@@ -1,0 +1,92 @@
+---
+// Profesionista · Gestionar perfil
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Avatar from '../../components/ui/Avatar.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import PasswordField from '../../components/ui/PasswordField.astro';
+import { OFICIOS, ZONAS, profesionista } from '../../lib/datos';
+import { mesAnio } from '../../lib/formato';
+
+const usuario = Astro.locals.usuario!;
+const yo = profesionista(usuario.id)!;
+---
+<PanelLayout rol="profesionista" activo="perfil" ruta="Gestionar perfil">
+  <PageHeader titulo="Gestiona tu perfil profesional" descripcion="Así te ven los clientes cuando buscan un profesionista.">
+    <button slot="accion" type="submit" form="form-perfil" class="btn btn-primary btn-lg">Guardar cambios</button>
+  </PageHeader>
+
+  <div class="layout">
+    <div class="stack gap-20">
+      <section class="card card-pad resumen">
+        <Avatar nombre={yo.nombre} size={116} src={yo.foto} />
+        <h2 class="nombre">{yo.nombre}</h2>
+        <span class="muted small">{yo.titulo} · {yo.zona}</span>
+        <Chip tono="verde">Perfil verificado</Chip>
+        <hr class="divider" style="width: 100%" />
+        <div class="metricas">
+          <span class="stack"><b>{yo.calificacion.toFixed(1)} ★</b><span class="tiny muted">Calificación</span></span>
+          <span class="stack"><b>{yo.servicios}</b><span class="tiny muted">Servicios</span></span>
+          <span class="stack"><b>{yo.confianza}</b><span class="tiny muted">Confianza</span></span>
+        </div>
+        <span class="tiny muted">En QuickWork desde {mesAnio(yo.alta)}</span>
+        <label class="btn btn-secondary btn-lg btn-block">
+          Cambiar foto
+          <input type="file" accept="image/jpeg,image/png" form="form-perfil" name="foto" class="sr-only" />
+        </label>
+      </section>
+
+      <section class="card card-pad stack gap-12">
+        <h2 class="h2">Documentos de validación</h2>
+        <p class="tiny muted">Solo el equipo de administración puede verlos.</p>
+        {[['id-card', 'Identificación oficial (INE)'], ['file-text', 'Certificado de oficio']].map(([icono, texto]) => (
+          <div class="doc">
+            <Icon name={icono} size={20} />
+            <span class="small" style="flex: 1; color: var(--ink)">{texto}</span>
+            <Chip tono="verde">Aprobado</Chip>
+          </div>
+        ))}
+      </section>
+    </div>
+
+    <div class="stack gap-20">
+      <form id="form-perfil" method="post" action="/api/perfil" enctype="multipart/form-data" class="stack gap-20">
+        <section class="card card-pad stack gap-16">
+          <h2 class="h2">Datos personales</h2>
+          <div class="grid-2">
+            <div class="field"><label class="label" for="nombre">Nombre completo</label><input class="input" id="nombre" name="nombre" value={yo.nombre} required /></div>
+            <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" value={yo.telefono} /></div>
+            <div class="field span-2"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" value={yo.correo} /></div>
+          </div>
+        </section>
+        <section class="card card-pad stack gap-16">
+          <h2 class="h2">Información profesional</h2>
+          <div class="grid-2">
+            <div class="field"><label class="label" for="oficio">Oficio</label><select class="input" id="oficio" name="oficio">{OFICIOS.map((o) => <option selected={o === yo.oficio}>{o}</option>)}</select></div>
+            <div class="field"><label class="label" for="experiencia">Años de experiencia</label><input class="input" id="experiencia" name="experiencia" type="number" min="0" value={yo.experiencia} /></div>
+            <div class="field span-2"><label class="label" for="zona">Zona de trabajo</label><select class="input" id="zona" name="zona">{ZONAS.map((z) => <option selected={z === yo.zona}>{z}</option>)}</select></div>
+            <div class="field span-2"><label class="label" for="descripcion">Descripción para tus clientes</label><textarea class="input" id="descripcion" name="descripcion" rows="3" maxlength="400">{yo.descripcion}</textarea><span class="hint">Aparece en tu tarjeta de búsqueda. Sé breve y concreto.</span></div>
+          </div>
+        </section>
+      </form>
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Seguridad</h2>
+        <form method="post" action="/api/perfil/contrasena" class="grid-2" style="align-items: end">
+          <PasswordField id="nueva" label="Nueva contraseña" autocomplete="new-password" minlength={8} />
+          <PasswordField id="confirmar" label="Confirmar contraseña" autocomplete="new-password" minlength={8} />
+          <button type="submit" class="btn btn-secondary span-2" style="justify-self: start">Cambiar contraseña</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</PanelLayout>
+
+<style>
+  .layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .resumen { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+  .nombre { font-size: 22px; font-weight: 700; margin-top: 8px; }
+  .metricas { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .metricas b { font-size: 18px; color: var(--ink); }
+  .doc { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--pri); }
+</style>

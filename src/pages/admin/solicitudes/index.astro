@@ -1,0 +1,121 @@
+---
+// Admin · Solicitudes de trabajo (aceptar, denegar, ver detalle, borrar)
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PageHeader from '../../../components/ui/PageHeader.astro';
+import Chip from '../../../components/ui/Chip.astro';
+import Icon from '../../../components/ui/Icon.astro';
+import InfoBox from '../../../components/ui/InfoBox.astro';
+import { OFICIOS, conteoPorEstado, nombre, solicitudes } from '../../../lib/datos';
+import { ESTADOS } from '../../../lib/estados';
+import { fechaCorta, hora } from '../../../lib/formato';
+import type { EstadoSolicitud } from '../../../lib/tipos';
+
+const q = Astro.url.searchParams;
+const f = (q.get('f') ?? 'todas') as EstadoSolicitud | 'todas';
+const texto = (q.get('q') ?? '').trim().toLowerCase();
+const oficio = q.get('oficio') ?? '';
+const borrar = q.get('borrar');
+
+const todas = solicitudes();
+const conteo = conteoPorEstado(todas);
+const lista = todas
+  .filter((s) => f === 'todas' || s.estado === f)
+  .filter((s) => !oficio || s.oficio === oficio)
+  .filter((s) => !texto || [s.folio, nombre(s.clienteId), nombre(s.profesionistaId), s.titulo].some((v) => v.toLowerCase().includes(texto)));
+const aBorrar = borrar ? todas.find((s) => s.folio === borrar) : undefined;
+const tabs = [['todas', 'Todas'], ...Object.entries(ESTADOS).map(([k, v]) => [k, v.etiqueta])] as [EstadoSolicitud | 'todas', string][];
+---
+<PanelLayout rol="admin" activo="solicitudes" ruta="Solicitudes" titulo="Solicitudes de trabajo">
+  <PageHeader titulo="Solicitudes de trabajo" descripcion="Acepta o deniega las nuevas, revisa en qué fase va cada una y corrige lo que haga falta." />
+
+  <form method="get" class="card filtros">
+    <input type="hidden" name="f" value={f} />
+    <div class="field">
+      <label class="label" for="q">Buscar</label>
+      <div class="con-icono"><Icon name="search" class="lupa" /><input class="input" id="q" name="q" type="search" value={q.get('q') ?? ''} placeholder="Folio, cliente o profesionista" /></div>
+    </div>
+    <div class="field">
+      <label class="label" for="oficio">Servicio</label>
+      <select class="input" id="oficio" name="oficio"><option value="">Todos los servicios</option>{OFICIOS.map((o) => <option selected={o === oficio}>{o}</option>)}</select>
+    </div>
+    <button type="submit" class="btn btn-secondary btn-lg">Filtrar</button>
+  </form>
+
+  <nav class="fases" aria-label="Filtrar por fase">
+    {tabs.map(([clave, etiqueta]) => (
+      <a href={`?f=${clave}${oficio ? `&oficio=${oficio}` : ''}`} class:list={['fase', { on: f === clave }]} aria-current={f === clave ? 'true' : undefined}>{etiqueta} <b>{conteo[clave]}</b></a>
+    ))}
+  </nav>
+
+  <section class="card" style="overflow: hidden">
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Folio</th><th>Servicio</th><th>Cliente</th><th>Profesionista</th><th>Fecha del servicio</th><th>Fase</th><th class="num">Acciones</th></tr></thead>
+        <tbody>
+          {lista.map((s) => (
+            <tr>
+              <td class="strong nowrap">{s.folio}</td>
+              <td><span style="color: var(--ink); font-weight: 500">{s.titulo}</span><br /><span class="tiny muted">{s.oficio}</span></td>
+              <td>{nombre(s.clienteId)}</td>
+              <td>{nombre(s.profesionistaId)}</td>
+              <td class="nowrap">{fechaCorta(s.fecha)} · {hora(s.fecha)}</td>
+              <td><Chip estado={s.estado} /></td>
+              <td class="num">
+                <div class="row gap-8" style="justify-content: flex-end">
+                  {s.estado === 'en_espera' ? (
+                    <>
+                      <form method="post" action="/api/solicitudes/estado"><input type="hidden" name="folio" value={s.folio} /><input type="hidden" name="nuevo" value="por_cotizar" /><input type="hidden" name="volver" value="/admin/solicitudes" /><button class="btn btn-primary btn-sm">Aceptar</button></form>
+                      <a href={`/admin/solicitudes/${s.folio}#cambiar-fase`} class="btn btn-secondary btn-sm">Denegar</a>
+                    </>
+                  ) : (
+                    <a href={`/admin/solicitudes/${s.folio}`} class="btn btn-secondary btn-sm">Ver detalle</a>
+                  )}
+                  <a href={`?f=${f}&borrar=${s.folio}`} class="icon-btn danger" aria-label={`Borrar ${s.folio}`}><Icon name="trash" size={16} /></a>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    {lista.length === 0 && <p class="muted" style="padding: 24px">No hay solicitudes con esos filtros.</p>}
+    <div class="row between pie-tabla"><span>Mostrando {lista.length} de {todas.length} solicitudes</span></div>
+  </section>
+
+  <InfoBox><b>Aceptar</b> pasa la solicitud a «Por cotizar» y le llega al profesionista. <b>Denegar</b> la cierra con un motivo que ve el cliente. Para cambiar cualquier otra fase, abre el detalle.</InfoBox>
+
+  {aBorrar && (
+    <div class="velo">
+      <dialog open class="card modal" aria-labelledby="titulo-borrar">
+        <span class="icono-borrar"><Icon name="trash" size={22} /></span>
+        <h2 id="titulo-borrar" class="h2" style="font-size: 22px">¿Borrar la solicitud {aBorrar.folio}?</h2>
+        <p class="muted">Se borrarán también su cotización, fotos y calificación. Es para duplicados o pruebas; si solo quieres cerrarla, mejor cancélala desde el detalle.</p>
+        <form method="post" action="/api/admin/solicitudes/borrar" class="stack gap-16">
+          <input type="hidden" name="folio" value={aBorrar.folio} />
+          <label class="check"><input type="checkbox" required /> Entiendo que no se puede deshacer</label>
+          <div class="row gap-12" style="justify-content: flex-end">
+            <a href={`?f=${f}`} class="btn btn-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-danger-solid">Borrar definitivamente</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+  )}
+</PanelLayout>
+
+<style>
+  .filtros { padding: 20px 24px; display: grid; grid-template-columns: 2fr 1fr auto; gap: 16px; align-items: end; }
+  .con-icono { position: relative; }
+  .con-icono .input { padding-left: 42px; }
+  .con-icono :global(.lupa) { position: absolute; left: 14px; top: 13px; color: var(--muted); }
+  .fases { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fase { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: #fff; color: var(--text); font-size: 13px; font-weight: 600; }
+  .fase:hover { text-decoration: none; color: var(--ink); }
+  .fase b { color: var(--ink); }
+  .fase.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .fase.on b { color: #fff; }
+  .pie-tabla { padding: 14px 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .velo { position: fixed; inset: 0; background: rgba(16, 42, 67, 0.55); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; }
+  .modal { position: static; width: 100%; max-width: 520px; padding: 28px; border: 0; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 48px rgba(16, 42, 67, 0.25); }
+  .icono-borrar { width: 48px; height: 48px; border-radius: 50%; background: var(--danger-soft); color: var(--danger); display: inline-flex; align-items: center; justify-content: center; }
+</style>

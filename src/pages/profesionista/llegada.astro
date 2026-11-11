@@ -1,0 +1,79 @@
+---
+// Profesionista · Notificar llegada (la solicitud pasa de "confirmado" a "en_curso")
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import InfoBox from '../../components/ui/InfoBox.astro';
+import ServicioLateral from '../../components/ServicioLateral.astro';
+import { nombre, totalDe, visitaPorLlegar } from '../../lib/datos';
+import { dinero, fechaHora } from '../../lib/formato';
+
+const usuario = Astro.locals.usuario!;
+const s = visitaPorLlegar(usuario.id);
+const cliente = s ? nombre(s.clienteId).split(' ')[0] : '';
+const yaLlego = Astro.url.searchParams.get('aviso') === 'llegada';
+const PASOS = [
+  { texto: 'Cotización aceptada', icono: 'circle-check', estado: 'hecho' },
+  { texto: yaLlego ? 'Llegada notificada' : 'Llegada pendiente', icono: 'map-pin', estado: yaLlego ? 'hecho' : 'actual' },
+  { texto: 'Evidencia del trabajo', icono: 'camera', estado: yaLlego ? 'actual' : 'pendiente' },
+];
+---
+<PanelLayout rol="profesionista" activo="llegada" ruta="Notificar llegada">
+  <PageHeader titulo="Notifica tu llegada" descripcion="Confirma que ya estás en el domicilio para mantener informado al cliente.">
+    <Chip slot="accion" tono="teal">Visita de hoy</Chip>
+  </PageHeader>
+
+  {!s ? (
+    <InfoBox titulo="Sin visitas pendientes">Cuando un cliente pague tu cotización, aquí aparecerá la visita.</InfoBox>
+  ) : (
+    <>
+      <ol class="card pasos" aria-label="Progreso del servicio">
+        {PASOS.map((p) => <li class={p.estado}><Icon name={p.icono} size={18} />{p.texto}</li>)}
+      </ol>
+      <div class="main-aside-wide">
+        <section class="card centro">
+          <span class="casa"><Icon name="home" size={32} /></span>
+          {yaLlego ? <Chip tono="verde">Llegada notificada</Chip> : <Chip tono="ambar">Aún no has notificado tu llegada</Chip>}
+          <h2 class="pregunta">{yaLlego ? '¡Listo! Ya puedes empezar' : '¿Ya estás en el domicilio?'}</h2>
+          <p class="muted">Notifica tu llegada cuando estés en la dirección del servicio. {cliente} recibirá un aviso y quedará registrada la hora de tu visita.</p>
+          <div class="direccion">
+            <span class="eyebrow tiny">Dirección del servicio</span>
+            <span class="strong" style="font-size: 15px">{s.direccion}</span>
+            <span class="tiny muted">Hoy, {fechaHora(s.fecha)}</span>
+          </div>
+          {yaLlego ? (
+            <a href="/profesionista/evidencia" class="btn btn-primary btn-lg btn-block"><Icon name="camera" />Registrar evidencia</a>
+          ) : (
+            <form method="post" action="/api/solicitudes/estado" style="width: 100%">
+              <input type="hidden" name="folio" value={s.folio} />
+              <input type="hidden" name="nuevo" value="en_curso" />
+              <input type="hidden" name="volver" value="/profesionista/llegada" />
+              <button type="submit" class="btn btn-primary btn-lg btn-block"><Icon name="map-pin" />Notificar mi llegada</button>
+            </form>
+          )}
+          <span class="tiny muted">Realiza esta acción únicamente al llegar al domicilio.</span>
+        </section>
+        <div class="stack gap-20">
+          <ServicioLateral s={s} etiqueta="Cotización pagada">
+            <hr class="divider" />
+            <div class="row between"><span class="small muted">Total acordado</span><span class="strong" style="font-size: 18px">{dinero(totalDe(s))} MXN</span></div>
+          </ServicioLateral>
+          <InfoBox titulo="Antes de iniciar">Confirma con {cliente} el alcance de la reparación. Al terminar, registra las fotos de antes y después y describe el trabajo realizado.</InfoBox>
+        </div>
+      </div>
+    </>
+  )}
+</PanelLayout>
+
+<style>
+  .pasos { list-style: none; margin: 0; padding: 14px 20px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; }
+  .pasos li { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+  .pasos li.hecho { color: var(--ink); }
+  .pasos li.hecho :global(svg), .pasos li.actual :global(svg) { color: var(--pri); }
+  .pasos li.actual { color: var(--ink); font-weight: 600; }
+  .centro { padding: 36px 40px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+  .casa { width: 100px; height: 100px; border-radius: 50%; background: var(--pri-soft); color: var(--pri); display: inline-flex; align-items: center; justify-content: center; }
+  .pregunta { font-size: 26px; font-weight: 700; }
+  .direccion { width: 100%; background: #f4f7fa; border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+</style>

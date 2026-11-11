@@ -1,0 +1,19 @@
+---
+import Icon from './Icon.astro';
+interface Props {
+  titulo?: string;
+  class?: string;
+}
+const { titulo, class: className } = Astro.props;
+---
+<div class:list={['info', className]} role="note">
+  <Icon name="info" size={18} class="info-icon" />
+  <div class="stack gap-4">
+    {titulo && <span class="info-title">{titulo}</span>}
+    <span><slot /></span>
+  </div>
+</div>
+
+<style>
+  .info :global(.info-icon) { color: var(--pri); margin-top: 1px; }
+</style>

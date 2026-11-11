@@ -1,0 +1,103 @@
+---
+// Cliente · Mi perfil
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Avatar from '../../components/ui/Avatar.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import PasswordField from '../../components/ui/PasswordField.astro';
+import { perfil } from '../../lib/datos';
+import { mesAnio } from '../../lib/formato';
+
+const usuario = Astro.locals.usuario!;
+const yo = perfil(usuario.id)!;
+const PREFERENCIAS = [
+  { clave: 'servicios', titulo: 'Actualizaciones de mis servicios', texto: 'Avisos de llegada, avance y finalización.', on: true },
+  { clave: 'cotizaciones', titulo: 'Cotizaciones y respuestas', texto: 'Recibe un correo cuando haya una nueva propuesta.', on: true },
+  { clave: 'promociones', titulo: 'Promociones y novedades', texto: 'Consejos y ofertas para el cuidado de tu hogar.', on: false },
+];
+---
+<PanelLayout rol="cliente" activo="perfil" ruta="Mi perfil">
+  <PageHeader titulo="Mi perfil de usuario" descripcion="Actualiza tus datos y personaliza las preferencias de tu cuenta.">
+    <button slot="accion" type="submit" form="form-perfil" class="btn btn-primary btn-lg">Guardar cambios</button>
+  </PageHeader>
+
+  <div class="layout">
+    <div class="stack gap-20">
+      <section class="card card-pad resumen">
+        <Avatar nombre={yo.nombre} size={116} />
+        <h2 class="nombre">{yo.nombre}</h2>
+        <span class="muted small">Cuenta de usuario · CDMX</span>
+        <Chip tono="verde">Correo verificado</Chip>
+        <hr class="divider" style="width: 100%" />
+        <span class="small muted" style="align-self: flex-start">En QuickWork desde {mesAnio(yo.alta)}</span>
+        <label class="btn btn-secondary btn-lg btn-block">
+          Cambiar foto
+          <input type="file" accept="image/jpeg,image/png" form="form-perfil" name="foto" class="sr-only" />
+        </label>
+      </section>
+
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Seguridad de tu cuenta</h2>
+        <p class="small muted">Tu contraseña se mantiene privada y protegida.</p>
+        <details class="cambiar">
+          <summary class="btn btn-secondary btn-lg btn-block">Cambiar contraseña</summary>
+          <form method="post" action="/api/perfil/contrasena" class="stack gap-12" style="margin-top: 16px">
+            <PasswordField id="nueva" label="Nueva contraseña" autocomplete="new-password" minlength={8} />
+            <PasswordField id="confirmar" label="Confirmar contraseña" autocomplete="new-password" minlength={8} />
+            <button type="submit" class="btn btn-primary">Guardar contraseña</button>
+          </form>
+        </details>
+        <a href="#" class="small">Consultar privacidad y términos →</a>
+      </section>
+    </div>
+
+    <form id="form-perfil" method="post" action="/api/perfil" enctype="multipart/form-data" class="stack gap-20">
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Datos personales</h2>
+        <div class="grid-2">
+          <div class="field"><label class="label" for="nombre">Nombre completo</label><input class="input" id="nombre" name="nombre" value={yo.nombre} required /></div>
+          <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" value={yo.telefono} pattern="[0-9 ]{10,14}" /></div>
+          <div class="field span-2"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" value={yo.correo} required /></div>
+        </div>
+      </section>
+
+      <section class="card card-pad stack gap-12">
+        <h2 class="h2">Dirección guardada</h2>
+        <div class="row between"><Chip tono="teal">Casa · Predeterminada</Chip><a href="#" class="small">Editar dirección</a></div>
+        <span class="dato"><Icon name="map-pin" />Av. Universidad 1420, Del Valle, CDMX</span>
+        <span class="tiny muted">Benito Juárez · C.P. 03100 · Ciudad de México</span>
+        <span class="small" style="color: var(--ink)">Indicaciones: departamento 302, timbre López.</span>
+        <a href="#" class="small">+ Agregar otra dirección</a>
+      </section>
+
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Preferencias de notificaciones</h2>
+        {PREFERENCIAS.map((p, i) => (
+          <>
+            {i > 0 && <hr class="divider" />}
+            <div class="row between gap-16">
+              <div class="stack gap-4">
+                <span class="strong small">{p.titulo}</span>
+                <span class="tiny muted">{p.texto}</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" name={`pref_${p.clave}`} checked={p.on} />
+                <span></span>
+                <span class="sr-only">{p.titulo}</span>
+              </label>
+            </div>
+          </>
+        ))}
+      </section>
+    </form>
+  </div>
+</PanelLayout>
+
+<style>
+  .layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .resumen { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+  .nombre { font-size: 22px; font-weight: 700; margin-top: 8px; }
+  .cambiar summary { list-style: none; }
+  .cambiar summary::-webkit-details-marker { display: none; }
+</style>

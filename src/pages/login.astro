@@ -1,0 +1,96 @@
+---
+// Login único para clientes, profesionistas y administradores.
+// El sistema manda a cada quien a su panel según su rol.
+import AuthLayout from '../layouts/AuthLayout.astro';
+import Icon from '../components/ui/Icon.astro';
+import PasswordField from '../components/ui/PasswordField.astro';
+import { usaSupabase } from '../lib/config';
+
+const error = Astro.url.searchParams.get('error');
+const siguiente = Astro.url.searchParams.get('siguiente') ?? '';
+const correo = Astro.url.searchParams.get('correo') ?? '';
+
+const MENSAJES: Record<string, [string, string]> = {
+  '1': ['Correo o contraseña incorrectos.', 'Verifica tus datos e intenta nuevamente.'],
+  suspendida: ['Tu cuenta está suspendida.', 'Escríbenos a soporte para revisar tu caso.'],
+  demo: ['El sitio está en modo demo.', 'Usa uno de los botones de abajo para entrar con una cuenta de ejemplo.'],
+};
+const mensaje = error ? MENSAJES[error] ?? MENSAJES['1'] : null;
+---
+<AuthLayout
+  titulo="Iniciar sesión"
+  ruta="Acceso / Iniciar sesión"
+  etiqueta="BIENVENIDO DE VUELTA"
+  promesa="Qué bueno tenerte de vuelta."
+  texto="Entra a tu panel para pedir servicios, cotizar trabajos o administrar la plataforma."
+  beneficios={['Profesionistas revisados por nuestro equipo', 'Cotizaciones claras antes de aceptar', 'Seguimiento de cada servicio']}
+  lema="Tu hogar. En buenas manos."
+>
+  <div class="caja stack gap-24">
+    <div class="card form-card">
+      <form method="post" action="/api/auth/login" class="stack gap-20">
+        <div class="stack gap-8">
+          <h1 class="h1" style="font-size: 30px">Iniciar sesión</h1>
+          <p class="muted">Accede con el correo de tu cuenta. Clientes, profesionistas y administradores entran desde aquí.</p>
+        </div>
+
+        {mensaje && (
+          <div class="alert-error" role="alert">
+            <Icon name="alert-circle" size={18} />
+            <div class="stack gap-4"><span>{mensaje[0]}</span><span class="tiny">{mensaje[1]}</span></div>
+          </div>
+        )}
+
+        <input type="hidden" name="siguiente" value={siguiente} />
+        <div class="field">
+          <label class="label" for="correo">Correo electrónico</label>
+          <div class="con-icono">
+            <input class="input" id="correo" name="correo" type="email" autocomplete="email" value={correo} placeholder="nombre@correo.mx" required />
+            <Icon name="mail" size={18} class="icono-campo" />
+          </div>
+        </div>
+        <PasswordField id="contrasena" label="Contraseña" />
+
+        <div class="row between">
+          <label class="check small"><input type="checkbox" name="recordar" checked /> Recordar mi correo</label>
+          <a href="mailto:soporte@quickwork.demo?subject=Restablecer%20contrase%C3%B1a" class="small strong-link" title="Un administrador la restablece desde su panel">Olvidé mi contraseña</a>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-block"><Icon name="arrow-right" size={18} />Entrar</button>
+        <p class="muted small" style="text-align: center">¿Aún no tienes cuenta? <a href="/acceso">Regístrate</a></p>
+      </form>
+    </div>
+
+    {!usaSupabase && (
+      <div class="card demo">
+        <div class="stack gap-4">
+          <span class="strong">Modo demo</span>
+          <span class="muted small">Supabase aún no está configurado. Entra con una cuenta de ejemplo para recorrer cada panel.</span>
+        </div>
+        <div class="row gap-8 wrap">
+          {[
+            ['cliente', 'Cliente'],
+            ['profesionista', 'Profesionista'],
+            ['admin', 'Administrador'],
+          ].map(([rol, texto]) => (
+            <form method="post" action="/api/auth/demo">
+              <input type="hidden" name="rol" value={rol} />
+              <input type="hidden" name="siguiente" value={siguiente} />
+              <button type="submit" class="btn btn-secondary btn-sm">Entrar como {texto.toLowerCase()}</button>
+            </form>
+          ))}
+        </div>
+      </div>
+    )}
+  </div>
+</AuthLayout>
+
+<style>
+  .caja { max-width: 696px; }
+  .form-card { padding: 40px; }
+  .con-icono { position: relative; }
+  .con-icono .input { padding-right: 44px; }
+  .con-icono :global(.icono-campo) { position: absolute; right: 14px; top: 13px; color: var(--muted); }
+  .strong-link { font-weight: 600; }
+  .demo { padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; border-style: dashed; }
+</style>

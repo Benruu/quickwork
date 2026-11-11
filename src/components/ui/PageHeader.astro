@@ -1,0 +1,21 @@
+---
+// Encabezado de página del panel: título, descripción y un espacio a la derecha
+// (etiqueta, fecha o botón) mediante el slot "accion".
+interface Props {
+  titulo: string;
+  descripcion?: string;
+}
+const { titulo, descripcion } = Astro.props;
+---
+<div class="page-header">
+  <div class="stack gap-8">
+    <h1 class="h1">{titulo}</h1>
+    {descripcion && <p class="sub">{descripcion}</p>}
+  </div>
+  {Astro.slots.has('accion') && <div class="accion"><slot name="accion" /></div>}
+</div>
+
+<style>
+  .page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  .accion { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
+</style>

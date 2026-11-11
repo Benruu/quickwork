@@ -1,0 +1,119 @@
+---
+// Estructura de los paneles: menú lateral (260 px) + barra superior (88 px) + contenido + pie.
+import Base from './Base.astro';
+import Sidebar from '../components/layout/Sidebar.astro';
+import Avatar from '../components/ui/Avatar.astro';
+import Icon from '../components/ui/Icon.astro';
+import Aviso from '../components/Aviso.astro';
+import { conteoPorEstado, profesionistasPendientes, solicitudes, solicitudesDeCliente, solicitudesDeProfesionista } from '../lib/datos';
+import type { ItemMenu, Rol } from '../lib/tipos';
+
+interface Props {
+  rol: Rol;
+  activo: string; // clave del menú
+  ruta: string; // última parte de las migas
+  titulo?: string; // <title>; por defecto, la ruta
+}
+const { rol, activo, ruta, titulo } = Astro.props;
+const usuario = Astro.locals.usuario!;
+
+// Menús por rol. Los contadores salen de la capa de datos.
+const MENUS: Record<Rol, () => ItemMenu[]> = {
+  cliente: () => [
+    { clave: 'inicio', texto: 'Inicio', href: '/cliente', icono: 'home' },
+    { clave: 'buscar', texto: 'Buscar profesionistas', href: '/cliente/buscar', icono: 'inbox' },
+    { clave: 'solicitudes', texto: 'Mis solicitudes', href: '/cliente/solicitudes', icono: 'file-text', contador: solicitudesDeCliente(usuario.id, ['por_confirmar']).length },
+    { clave: 'seguimiento', texto: 'Seguimiento', href: '/cliente/seguimiento', icono: 'map-pin' },
+    { clave: 'historial', texto: 'Historial y calificación', href: '/cliente/historial', icono: 'camera' },
+    { clave: 'perfil', texto: 'Mi perfil', href: '/cliente/perfil', icono: 'shield-check' },
+  ],
+  profesionista: () => [
+    { clave: 'inicio', texto: 'Inicio', href: '/profesionista', icono: 'home' },
+    { clave: 'solicitudes', texto: 'Solicitudes recibidas', href: '/profesionista/solicitudes', icono: 'inbox', contador: solicitudesDeProfesionista(usuario.id, ['por_cotizar']).length },
+    { clave: 'cotizar', texto: 'Cotizar servicio', href: '/profesionista/cotizar', icono: 'file-text' },
+    { clave: 'llegada', texto: 'Notificar llegada', href: '/profesionista/llegada', icono: 'map-pin' },
+    { clave: 'evidencia', texto: 'Registrar evidencia', href: '/profesionista/evidencia', icono: 'camera' },
+    { clave: 'reputacion', texto: 'Mi índice de confiabilidad', href: '/profesionista/reputacion', icono: 'shield-check' },
+    { clave: 'perfil', texto: 'Gestionar perfil', href: '/profesionista/perfil', icono: 'user' },
+  ],
+  admin: () => [
+    { clave: 'inicio', texto: 'Inicio', href: '/admin', icono: 'home' },
+    { clave: 'solicitudes', texto: 'Solicitudes', href: '/admin/solicitudes', icono: 'clipboard', contador: conteoPorEstado(solicitudes()).en_espera },
+    { clave: 'cuentas', texto: 'Cuentas', href: '/admin/cuentas', icono: 'users' },
+    { clave: 'validaciones', texto: 'Validaciones', href: '/admin/validaciones', icono: 'shield-check', contador: profesionistasPendientes().length },
+  ],
+};
+
+const RAIZ: Record<Rol, string> = { cliente: 'Mi cuenta', profesionista: 'Mi espacio de trabajo', admin: 'Administración' };
+const PERFIL: Record<Rol, string> = { cliente: '/cliente/perfil', profesionista: '/profesionista/perfil', admin: '/admin/cuentas' };
+---
+<Base titulo={titulo ?? ruta}>
+  <div class="panel">
+    <Sidebar rol={rol} activo={activo} items={MENUS[rol]()} />
+    <div class="area">
+      <header class="topbar">
+        <span class="migas">{RAIZ[rol]} / <span class="actual">{ruta}</span></span>
+        <div class="derecha">
+          {usuario.demo && <span class="chip chip-gris" title="Datos de ejemplo. Configura Supabase en .env para usar datos reales.">Modo demo</span>}
+          <details class="cuenta">
+            <summary>
+              <Avatar nombre={usuario.nombre} size={38} />
+              <span class="stack">
+                <span class="nombre">{usuario.nombre}</span>
+                <span class="detalle">{usuario.detalle}</span>
+              </span>
+              <Icon name="chevron-down" size={16} class="flecha" />
+            </summary>
+            <div class="menu card">
+              <a href={PERFIL[rol]}><Icon name="user" size={16} />{rol === 'admin' ? 'Cuentas' : 'Mi perfil'}</a>
+              <form method="post" action="/api/auth/logout">
+                <button type="submit"><Icon name="log-out" size={16} />Cerrar sesión</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </header>
+      <main class="contenido">
+        <Aviso />
+        <slot />
+      </main>
+      <footer class="pie">
+        <span>© 2026 QuickWork · Datos ilustrativos</span>
+        <a href="mailto:soporte@quickwork.demo">Ayuda y soporte</a>
+      </footer>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .panel { display: flex; flex-wrap: wrap; min-height: 100vh; }
+  .area { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    min-height: 88px; background: #fff; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 40px; flex-wrap: wrap;
+  }
+  .migas { font-size: 14px; color: var(--muted); }
+  .actual { color: var(--muted); }
+  .derecha { display: flex; align-items: center; gap: 16px; }
+  .cuenta { position: relative; }
+  .cuenta summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .cuenta summary::-webkit-details-marker { display: none; }
+  .nombre { font-size: 14px; font-weight: 500; color: var(--ink); }
+  .detalle { font-size: 12px; color: var(--muted); }
+  .cuenta :global(.flecha) { color: var(--muted); }
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; padding: 6px; z-index: 10;
+    box-shadow: 0 12px 32px rgba(16, 42, 67, 0.12);
+  }
+  .menu a, .menu button {
+    width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 6px;
+    color: var(--ink); background: none; border: 0; cursor: pointer; font-size: 14px; text-align: left;
+  }
+  .menu a:hover, .menu button:hover { background: var(--bg); text-decoration: none; }
+  .contenido { padding: 34px 40px 40px; display: flex; flex-direction: column; gap: 24px; }
+  .pie {
+    margin-top: auto; min-height: 50px; padding: 0 40px; display: flex; align-items: center;
+    justify-content: space-between; font-size: 12px; color: var(--muted);
+  }
+  .pie a { color: var(--muted); }
+</style>

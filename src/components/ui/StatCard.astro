@@ -1,0 +1,29 @@
+---
+import Icon from './Icon.astro';
+interface Props {
+  titulo: string;
+  valor: string | number;
+  detalle?: string;
+  icono?: string;
+  sufijo?: string;
+}
+const { titulo, valor, detalle, icono, sufijo } = Astro.props;
+---
+<div class="card stat">
+  <div class="row between">
+    <span class="titulo">{titulo}</span>
+    {icono && <Icon name={icono} size={18} class="stat-icon" />}
+  </div>
+  <span class="valor">{valor}{sufijo && <span class="sufijo"> {sufijo}</span>}</span>
+  {detalle && <span class="detalle"><slot name="detalle">{detalle}</slot></span>}
+  <slot />
+</div>
+
+<style>
+  .stat { padding: 22px; display: flex; flex-direction: column; gap: 14px; min-height: 146px; }
+  .titulo { font-size: 13px; color: var(--muted); }
+  .stat :global(.stat-icon) { color: var(--pri); }
+  .valor { font-size: 34px; font-weight: 700; line-height: 1; color: var(--ink); }
+  .sufijo { font-size: 18px; font-weight: 500; color: var(--muted); }
+  .detalle { font-size: 12px; color: var(--muted); margin-top: auto; }
+</style>

@@ -1,0 +1,85 @@
+---
+// Cliente · Solicitar servicio (a un profesionista elegido en la búsqueda)
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Chip from '../../components/ui/Chip.astro';
+import InfoBox from '../../components/ui/InfoBox.astro';
+import ProfesionistaMini from '../../components/ProfesionistaMini.astro';
+import SubirFotos from '../../components/react/SubirFotos';
+import { perfil, profesionista } from '../../lib/datos';
+
+const usuario = Astro.locals.usuario!;
+const pro = profesionista(Astro.url.searchParams.get('pro') ?? 'p1');
+if (!pro || pro.estado !== 'aprobada') return Astro.redirect('/cliente/buscar');
+const yo = perfil(usuario.id);
+const primerNombre = pro.nombre.split(' ')[0];
+---
+<PanelLayout rol="cliente" activo="buscar" ruta="Solicitar servicio">
+  <PageHeader titulo="Solicitar servicio" descripcion="Cuéntanos qué sucede y acuerda una visita con el profesionista elegido.">
+    <Chip slot="accion" tono="teal">Nueva solicitud</Chip>
+  </PageHeader>
+
+  <div class="main-aside">
+    <form method="post" action="/api/solicitudes" enctype="multipart/form-data" class="card card-pad stack gap-20">
+      <h2 class="h2">Detalles de tu solicitud</h2>
+      <input type="hidden" name="profesionista_id" value={pro.id} />
+      <input type="hidden" name="oficio" value={pro.oficio} />
+
+      <div class="field">
+        <label class="label" for="titulo">Servicio que necesitas</label>
+        <input class="input" id="titulo" name="titulo" placeholder="Ej. Reparación de fuga en lavabo" required maxlength="80" />
+      </div>
+      <div class="field">
+        <label class="label" for="descripcion">Describe el problema</label>
+        <textarea class="input" id="descripcion" name="descripcion" rows="3" placeholder="Ej. Hay una fuga debajo del lavabo del baño." required maxlength="600"></textarea>
+      </div>
+      <div class="field">
+        <label class="label" for="direccion">Dirección del servicio</label>
+        <input class="input" id="direccion" name="direccion" value={yo?.zona === 'Del Valle, CDMX' ? 'Av. Universidad 1420, Del Valle, CDMX' : ''} required />
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label class="label" for="fecha">Fecha de visita</label>
+          <input class="input" id="fecha" name="fecha" type="date" value="2026-10-08" required />
+        </div>
+        <div class="field">
+          <label class="label" for="hora">Hora preferida</label>
+          <input class="input" id="hora" name="hora" type="time" value="16:00" required />
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">Fotografías (opcional)</span>
+        <SubirFotos client:visible name="fotos" titulo="Agregar fotografías" />
+      </div>
+      <hr class="divider" />
+      <div class="acciones">
+        <a href="/cliente/buscar" class="btn btn-secondary btn-lg">Cancelar</a>
+        <button type="submit" class="btn btn-primary btn-lg">Enviar solicitud</button>
+      </div>
+    </form>
+
+    <div class="stack gap-20">
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Tu profesionista</h2>
+        <ProfesionistaMini p={pro} size={56} />
+        <hr class="divider" />
+        <p class="muted small">{pro.descripcion}</p>
+        <span class="small">{pro.servicios} servicios realizados · {pro.resenas} reseñas</span>
+      </section>
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Así funciona</h2>
+        <ol class="pasos">
+          <li>QuickWork revisa tu solicitud y se la envía a {primerNombre}.</li>
+          <li>Recibes una cotización detallada.</li>
+          <li>Si la aceptas, pagas en línea y se agenda la visita.</li>
+        </ol>
+      </section>
+      <InfoBox titulo="Sin compromiso">Enviar una solicitud no implica un cargo. Solo pagas si aceptas la cotización.</InfoBox>
+    </div>
+  </div>
+</PanelLayout>
+
+<style>
+  .acciones { display: grid; grid-template-columns: 180px 1fr; gap: 12px; }
+  .pasos { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; color: var(--ink); }
+</style>

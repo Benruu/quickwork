@@ -1,0 +1,23 @@
+---
+// Espacio para una foto. Con Supabase, pasar "src" con la URL firmada de Storage.
+import Icon from './ui/Icon.astro';
+interface Props {
+  texto: string;
+  alto?: number;
+  src?: string;
+  class?: string;
+}
+const { texto, alto = 130, src, class: className } = Astro.props;
+---
+{src ? (
+  <img src={src} alt={texto} class:list={['foto-img', className]} style={`height:${alto}px`} />
+) : (
+  <div class:list={['foto', className]} style={`height:${alto}px`} role="img" aria-label={texto}>
+    <Icon name="image" size={22} />
+    <span>{texto}</span>
+  </div>
+)}
+
+<style>
+  .foto-img { width: 100%; object-fit: cover; border-radius: 8px; }
+</style>

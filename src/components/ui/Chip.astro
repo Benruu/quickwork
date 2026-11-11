@@ -1,0 +1,19 @@
+---
+// Etiqueta de estado. Usa "estado" (de una solicitud), "cuenta" (estado de cuenta)
+// o "tono" + texto libre.
+import { ESTADOS, ESTADOS_CUENTA } from '../../lib/estados';
+import type { EstadoCuenta, EstadoSolicitud } from '../../lib/tipos';
+
+interface Props {
+  estado?: EstadoSolicitud;
+  cuenta?: EstadoCuenta;
+  tono?: string;
+  class?: string;
+}
+const { estado, cuenta, tono, class: className } = Astro.props;
+const meta = estado ? ESTADOS[estado] : cuenta ? ESTADOS_CUENTA[cuenta] : null;
+const color = tono ?? meta?.tono ?? 'gris';
+---
+<span class:list={['chip', `chip-${color}`, className]}>
+  {Astro.slots.has('default') ? <slot /> : meta?.etiqueta}
+</span>

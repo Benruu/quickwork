@@ -1,0 +1,23 @@
+---
+import Icon from '../ui/Icon.astro';
+interface Props {
+  claro?: boolean; // texto blanco (sobre fondo azul marino)
+  href?: string;
+}
+const { claro = true, href = '/' } = Astro.props;
+---
+<a href={href} class:list={['logo', { claro }]} aria-label="QuickWork, ir al inicio">
+  <span class="simbolo"><Icon name="wrench" size={20} /></span>
+  <span class="marca">QuickWork</span>
+</a>
+
+<style>
+  .logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+  .logo:hover { text-decoration: none; }
+  .simbolo {
+    width: 36px; height: 36px; border-radius: 9px; background: var(--pri); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .marca { font-size: 22px; font-weight: 700; color: var(--ink); }
+  .claro .marca { color: #fff; }
+</style>

@@ -1,0 +1,19 @@
+---
+// Cliente · Pago cancelado (el cliente regresó de Stripe sin pagar)
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import Icon from '../../../components/ui/Icon.astro';
+const folio = Astro.url.searchParams.get('folio') ?? '';
+---
+<PanelLayout rol="cliente" activo="solicitudes" ruta="Pago" titulo="Pago cancelado">
+  <section class="card resultado">
+    <span class="icono"><Icon name="x" size={32} /></span>
+    <h1 class="h1">No se realizó el pago</h1>
+    <p class="sub">No se hizo ningún cargo. La cotización {folio} sigue esperando tu decisión.</p>
+    <a href={`/cliente/solicitudes?folio=${folio}`} class="btn btn-primary btn-lg">Volver a la cotización</a>
+  </section>
+</PanelLayout>
+
+<style>
+  .resultado { max-width: 640px; margin: 40px auto; padding: 48px 40px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+  .icono { width: 72px; height: 72px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #eef1f4; color: var(--muted); }
+</style>

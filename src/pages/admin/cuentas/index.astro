@@ -1,0 +1,127 @@
+---
+// Admin · Cuentas (crear, editar, suspender, borrar)
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PageHeader from '../../../components/ui/PageHeader.astro';
+import Avatar from '../../../components/ui/Avatar.astro';
+import Chip from '../../../components/ui/Chip.astro';
+import Icon from '../../../components/ui/Icon.astro';
+import InfoBox from '../../../components/ui/InfoBox.astro';
+import { cuentas, profesionista, solicitudes } from '../../../lib/datos';
+import { ESTADOS_CUENTA } from '../../../lib/estados';
+import { fecha } from '../../../lib/formato';
+import type { Rol } from '../../../lib/tipos';
+
+const usuario = Astro.locals.usuario!;
+const q = Astro.url.searchParams;
+const tipo = (q.get('tipo') ?? 'todas') as Rol | 'todas';
+const texto = (q.get('q') ?? '').trim().toLowerCase();
+const estado = q.get('estado') ?? '';
+const borrar = q.get('borrar');
+
+const todas = cuentas();
+const lista = todas
+  .filter((c) => tipo === 'todas' || c.rol === tipo)
+  .filter((c) => !estado || c.estado === estado)
+  .filter((c) => !texto || c.nombre.toLowerCase().includes(texto) || c.correo.includes(texto));
+const n = (r: Rol) => todas.filter((c) => c.rol === r).length;
+const ROL: Record<Rol, string> = { cliente: 'Cliente', profesionista: 'Profesionista', admin: 'Administrador' };
+const aBorrar = borrar ? todas.find((c) => c.id === borrar) : undefined;
+const susSolicitudes = aBorrar ? solicitudes().filter((s) => s.clienteId === aBorrar.id || s.profesionistaId === aBorrar.id) : [];
+const tabs: [Rol | 'todas', string, number][] = [['todas', 'Todas', todas.length], ['cliente', 'Clientes', n('cliente')], ['profesionista', 'Profesionistas', n('profesionista')], ['admin', 'Administradores', n('admin')]];
+---
+<PanelLayout rol="admin" activo="cuentas" ruta="Cuentas">
+  <PageHeader titulo="Cuentas" descripcion="Crea, edita, suspende o borra cuentas de clientes, profesionistas y administradores.">
+    <a slot="accion" href="/admin/cuentas/nueva" class="btn btn-primary btn-lg"><Icon name="plus" />Crear cuenta</a>
+  </PageHeader>
+
+  <div class="row between wrap gap-16">
+    <nav class="fases" aria-label="Filtrar por tipo de cuenta">
+      {tabs.map(([clave, etiqueta, num]) => <a href={`?tipo=${clave}`} class:list={['fase', { on: tipo === clave }]}>{etiqueta} <b>{num}</b></a>)}
+    </nav>
+    <form method="get" class="row gap-12 buscar">
+      <input type="hidden" name="tipo" value={tipo} />
+      <label class="sr-only" for="q">Buscar cuenta</label>
+      <input class="input" id="q" name="q" type="search" value={q.get('q') ?? ''} placeholder="Buscar por nombre o correo" />
+      <label class="sr-only" for="estado">Estado</label>
+      <select class="input" id="estado" name="estado" style="width: 200px" onchange="this.form.submit()">
+        <option value="">Todos los estados</option>
+        {Object.entries(ESTADOS_CUENTA).map(([k, v]) => <option value={k} selected={k === estado}>{v.etiqueta}</option>)}
+      </select>
+    </form>
+  </div>
+
+  <section class="card" style="overflow: hidden">
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Nombre</th><th>Tipo</th><th>Oficio o zona</th><th>Estado</th><th>Alta</th><th class="num">Acciones</th></tr></thead>
+        <tbody>
+          {lista.map((c) => (
+            <tr>
+              <td><div class="row gap-12"><Avatar nombre={c.nombre} size={38} src={c.rol === 'profesionista' ? profesionista(c.id)?.foto : undefined} /><span class="stack"><span class="strong">{c.nombre}</span><span class="tiny muted">{c.correo}</span></span></div></td>
+              <td>{ROL[c.rol]}</td>
+              <td>{c.rol === 'profesionista' ? profesionista(c.id)?.oficio : c.rol === 'admin' ? '—' : c.zona}</td>
+              <td><Chip cuenta={c.estado} /></td>
+              <td class="nowrap">{fecha(c.alta)}</td>
+              <td class="num">
+                <div class="row gap-8" style="justify-content: flex-end">
+                  {c.estado === 'pendiente' && <a href={`/admin/validaciones?id=${c.id}`} class="btn btn-secondary btn-sm">Revisar</a>}
+                  <a href={`/admin/cuentas/${c.id}`} class="icon-btn" aria-label={`Editar a ${c.nombre}`}><Icon name="pencil" size={16} /></a>
+                  {c.id === usuario.id ? (
+                    <span class="icon-btn" style="opacity: 0.4; cursor: not-allowed" title="No puedes borrar tu propia cuenta"><Icon name="trash" size={16} /></span>
+                  ) : (
+                    <a href={`?tipo=${tipo}&borrar=${c.id}`} class="icon-btn danger" aria-label={`Borrar a ${c.nombre}`}><Icon name="trash" size={16} /></a>
+                  )}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <div class="pie-tabla">Mostrando {lista.length} de {todas.length} cuentas</div>
+  </section>
+
+  <InfoBox>Una cuenta <b>suspendida</b> no puede iniciar sesión, pero conserva su historial. Para quitarle el acceso a alguien, suspender es más seguro que borrar.</InfoBox>
+
+  {aBorrar && (
+    <div class="velo">
+      <dialog open class="card modal" aria-labelledby="titulo-borrar">
+        <span class="icono-borrar"><Icon name="trash" size={22} /></span>
+        <h2 id="titulo-borrar" class="h2" style="font-size: 22px">¿Borrar la cuenta de {aBorrar.nombre}?</h2>
+        <p class="muted">
+          Se borrarán su perfil y sus direcciones{aBorrar.rol === 'profesionista' && ', y sus documentos'}.
+          {susSolicitudes.length === 1 ? ' También su solicitud, con su cotización y calificación.' : susSolicitudes.length > 1 ? ` También sus ${susSolicitudes.length} solicitudes, con sus cotizaciones y calificaciones.` : ''} Esta acción no se puede deshacer.
+        </p>
+        <div class="row gap-12 ficha">
+          <Avatar nombre={aBorrar.nombre} size={38} />
+          <span class="stack" style="flex: 1"><span class="strong small">{aBorrar.nombre}</span><span class="tiny muted">{ROL[aBorrar.rol]} · {aBorrar.correo}</span></span>
+          <Chip cuenta={aBorrar.estado} />
+        </div>
+        <form method="post" action="/api/admin/cuentas" class="stack gap-16">
+          <input type="hidden" name="accion" value="borrar" />
+          <input type="hidden" name="id" value={aBorrar.id} />
+          <label class="check"><input type="checkbox" required /> Entiendo que no se puede deshacer</label>
+          <div class="row gap-12" style="justify-content: flex-end">
+            <a href={`?tipo=${tipo}`} class="btn btn-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-danger-solid">Borrar definitivamente</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
+  )}
+</PanelLayout>
+
+<style>
+  .fases { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fase { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: #fff; color: var(--text); font-size: 13px; font-weight: 600; }
+  .fase:hover { text-decoration: none; color: var(--ink); }
+  .fase b { color: var(--ink); }
+  .fase.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .fase.on b { color: #fff; }
+  .buscar .input[type='search'] { width: 300px; }
+  .pie-tabla { padding: 14px 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .velo { position: fixed; inset: 0; background: rgba(16, 42, 67, 0.55); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; }
+  .modal { position: static; width: 100%; max-width: 520px; padding: 28px; border: 0; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 48px rgba(16, 42, 67, 0.25); }
+  .icono-borrar { width: 48px; height: 48px; border-radius: 50%; background: var(--danger-soft); color: var(--danger); display: inline-flex; align-items: center; justify-content: center; }
+  .ficha { padding: 12px 14px; border-radius: 10px; background: #f4f7fa; border: 1px solid var(--line); }
+</style>

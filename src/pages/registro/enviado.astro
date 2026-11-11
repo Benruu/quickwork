@@ -1,0 +1,61 @@
+---
+// Registro de profesionista enviado: queda en revisión hasta que un admin lo apruebe.
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import InfoBox from '../../components/ui/InfoBox.astro';
+import { usaSupabase } from '../../lib/config';
+
+const nombre = Astro.locals.usuario?.nombre.split(' ')[0] ?? Astro.url.searchParams.get('nombre') ?? '';
+const PASOS = [
+  ['Validación de información', 'Revisaremos tus datos personales y los documentos enviados.'],
+  ['Respuesta', 'Al iniciar sesión verás si tu perfil fue aprobado o si debes corregir algo.'],
+  ['Activación de tu cuenta', 'Una vez aprobado, podrás empezar a recibir solicitudes.'],
+];
+---
+<AuthLayout
+  titulo="Registro en revisión"
+  ruta="Registro / Solicitud enviada"
+  etiqueta="PARA PROFESIONISTAS"
+  promesa="Un gran comienzo merece confianza."
+  texto="Gracias por elegir QuickWork. Estamos revisando tu información para que puedas dar el siguiente paso."
+  beneficios={['Recibe solicitudes en tu zona', 'Cotiza y organiza tus servicios', 'Haz crecer tu reputación']}
+  lema="Tu oficio. Más oportunidades."
+>
+  <section class="card tarjeta">
+    <div class="row between">
+      <span class="icono"><Icon name="clipboard-clock" size={26} /></span>
+      <Chip tono="ambar">Pendiente de aprobación</Chip>
+    </div>
+    <h1 class="titulo">Tu registro está en revisión. Un administrador validará tus datos y documentos</h1>
+    <p class="muted small">Recibimos tu solicitud{nombre && `, ${nombre}`}. Tu cuenta todavía no está aprobada.</p>
+    <div class="stack gap-12">
+      <span class="strong">¿Qué sigue?</span>
+      <ol class="pasos">
+        {PASOS.map(([t, d], i) => (
+          <li><span class="num">{i + 1}</span><span class="stack gap-4"><span class="small" style="color: var(--ink)">{t}</span><span class="tiny muted">{d}</span></span></li>
+        ))}
+      </ol>
+    </div>
+    {usaSupabase ? (
+      <a href="/" class="btn btn-secondary btn-lg btn-block">Volver al inicio</a>
+    ) : (
+      <>
+        <InfoBox titulo="Acceso de demostración">"Ir a mi panel" simula que un administrador ya aprobó el registro. Solo permite explorar el ejemplo; no representa una aprobación real.</InfoBox>
+        <form method="post" action="/api/auth/demo">
+          <input type="hidden" name="rol" value="profesionista" />
+          <button type="submit" class="btn btn-primary btn-lg btn-block"><Icon name="arrow-right" />Ir a mi panel</button>
+        </form>
+      </>
+    )}
+  </section>
+</AuthLayout>
+
+<style>
+  .tarjeta { max-width: 696px; padding: 32px; display: flex; flex-direction: column; gap: 20px; }
+  .icono { width: 54px; height: 54px; border-radius: 10px; background: #fcf3e1; color: #8a5a00; display: inline-flex; align-items: center; justify-content: center; }
+  .titulo { font-size: 28px; line-height: 1.25; font-weight: 700; }
+  .pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+  .pasos li { display: flex; gap: 12px; align-items: flex-start; }
+  .num { width: 24px; height: 24px; border-radius: 50%; background: #eef1f4; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--muted); }
+</style>

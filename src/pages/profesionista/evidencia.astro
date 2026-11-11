@@ -1,0 +1,56 @@
+---
+// Profesionista · Evidencia del trabajo realizado (el servicio pasa a "completado")
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import InfoBox from '../../components/ui/InfoBox.astro';
+import ServicioLateral from '../../components/ServicioLateral.astro';
+import SubirFotos from '../../components/react/SubirFotos';
+import { servicioActivoProfesionista } from '../../lib/datos';
+import { hora } from '../../lib/formato';
+
+const usuario = Astro.locals.usuario!;
+const s = servicioActivoProfesionista(usuario.id);
+---
+<PanelLayout rol="profesionista" activo="evidencia" ruta="Registrar evidencia" titulo="Evidencia del trabajo">
+  <PageHeader titulo="Evidencia del trabajo realizado" descripcion="Documenta el resultado y comparte con tu cliente el trabajo que hiciste.">
+    <Chip slot="accion" tono="teal">Servicio en curso</Chip>
+  </PageHeader>
+
+  {!s ? (
+    <InfoBox titulo="Sin servicios en curso">Primero notifica tu llegada a un servicio.</InfoBox>
+  ) : (
+    <div class="main-aside">
+      <form method="post" action="/api/evidencias" enctype="multipart/form-data" class="card card-pad stack gap-20">
+        <input type="hidden" name="folio" value={s.folio} />
+        <div class="stack gap-8">
+          <h2 class="h2">Fotos del servicio</h2>
+          <p class="small muted">Agrega al menos una foto de antes y una de después. Evita incluir rostros o documentos personales.</p>
+        </div>
+        <div class="grid-2">
+          <div class="field"><span class="small" style="color: var(--ink)">Antes del trabajo</span><SubirFotos client:visible name="antes" titulo="Cargar fotos de antes" /></div>
+          <div class="field"><span class="small" style="color: var(--ink)">Después del trabajo</span><SubirFotos client:visible name="despues" titulo="Cargar fotos de después" /></div>
+        </div>
+        <div class="field">
+          <label class="label" for="descripcion">Descripción del trabajo realizado</label>
+          <textarea class="input" id="descripcion" name="descripcion" rows="3" required maxlength="600" placeholder="Ej. Se reemplazó el sifón del lavabo y se sellaron las conexiones."></textarea>
+        </div>
+        <label class="check small"><input type="checkbox" name="confirmo" required /> Confirmo que las fotos y la descripción corresponden al servicio realizado.</label>
+        <button type="submit" class="btn btn-primary btn-lg btn-block"><Icon name="send" />Enviar evidencia</button>
+        <span class="tiny muted" style="text-align: center">El cliente podrá revisar la evidencia al finalizar el servicio.</span>
+      </form>
+      <div class="stack gap-20">
+        <ServicioLateral s={s} etiqueta="Llegada notificada">
+          <hr class="divider" />
+          {s.llegada && <span class="dato small" style="color: #22694a"><Icon name="circle-check" size={16} />Llegada registrada: {hora(s.llegada)} h</span>}
+        </ServicioLateral>
+        <InfoBox titulo="Una evidencia clara genera confianza">Muestra la zona intervenida con buena luz. Incluye el estado inicial y el resultado de la reparación.</InfoBox>
+        <section class="card card-pad stack gap-8">
+          <span class="small" style="color: var(--ink)">Antes de enviar</span>
+          <span class="tiny muted">Revisa las fotos, completa la descripción y confirma que todo corresponde a este servicio.</span>
+        </section>
+      </div>
+    </div>
+  )}
+</PanelLayout>

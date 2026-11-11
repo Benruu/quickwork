@@ -1,0 +1,39 @@
+---
+// Mensaje de confirmación después de una acción (?aviso=codigo en la URL).
+import Icon from './ui/Icon.astro';
+
+const MENSAJES: Record<string, string> = {
+  enviada: 'Tu solicitud se envió. Te avisaremos cuando llegue la cotización.',
+  aceptada: 'Solicitud aceptada: ya le llegó al profesionista para que cotice.',
+  denegada: 'La solicitud quedó denegada.',
+  cancelada: 'La solicitud quedó cancelada.',
+  cotizacion: 'Cotización enviada al cliente.',
+  llegada: 'Llegada registrada. El cliente ya recibió el aviso.',
+  evidencia: 'Evidencia enviada. El servicio quedó completado.',
+  fase: 'Fase actualizada. El cambio quedó en el historial.',
+  guardado: 'Cambios guardados.',
+  calificada: 'Gracias, tu calificación quedó publicada.',
+  aprobado: 'Profesionista aprobado: ya aparece en las búsquedas.',
+  rechazado: 'Registro rechazado. El profesionista verá el motivo.',
+  borrada: 'Se borró correctamente.',
+  error: 'No se pudo completar la acción. Intenta de nuevo.',
+};
+
+const codigo = Astro.url.searchParams.get('aviso') ?? (Astro.url.searchParams.get('enviada') ? 'enviada' : null);
+const texto = codigo ? MENSAJES[codigo] : null;
+const demo = Astro.locals.usuario?.demo;
+---
+{texto && (
+  <div class:list={['aviso', { error: codigo === 'error' }]} role="status">
+    <Icon name={codigo === 'error' ? 'alert-circle' : 'circle-check'} size={18} />
+    <span>{texto}{demo && codigo !== 'error' && <span class="muted"> (Modo demo: no se guardó nada.)</span>}</span>
+  </div>
+)}
+
+<style>
+  .aviso {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 10px;
+    background: #e6f5ed; color: #22694a; font-size: 14px; border: 1px solid #bfe3cf;
+  }
+  .aviso.error { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line); }
+</style>

@@ -1,0 +1,100 @@
+---
+// Admin · Revisión de profesionistas (aprobar o rechazar con motivo)
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Avatar from '../../components/ui/Avatar.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import InfoBox from '../../components/ui/InfoBox.astro';
+import { profesionista, profesionistasPendientes } from '../../lib/datos';
+import { fecha, fechaCorta } from '../../lib/formato';
+
+const pendientes = profesionistasPendientes();
+const p = profesionista(Astro.url.searchParams.get('id') ?? '') ?? pendientes[0];
+// Documentos: con Supabase se listan de la tabla "documentos" y se abren con una URL firmada de Storage.
+const DOCUMENTOS = [
+  { icono: 'id-card', titulo: 'Identificación oficial (INE)', archivo: 'ine_frente.jpg · JPG · 1.2 MB', vista: 'Vista previa de la INE', boton: 'Ver completa' },
+  { icono: 'file-text', titulo: 'Certificado de oficio', archivo: `certificado_${p?.oficio.toLowerCase().replace('ñ', 'n')}.pdf · PDF · 640 KB`, vista: 'Documento PDF', boton: 'Abrir PDF' },
+];
+---
+<PanelLayout rol="admin" activo="validaciones" ruta={p ? `Validaciones / ${p.nombre}` : 'Validaciones'} titulo="Revisión de profesionista">
+  <PageHeader titulo="Revisión de profesionista" descripcion="Revisa sus datos y documentos. Solo los perfiles aprobados aparecen en las búsquedas y reciben solicitudes.">
+    {p && <Chip slot="accion" cuenta={p.estado} />}
+  </PageHeader>
+
+  {!p ? (
+    <InfoBox titulo="Todo al día">No hay profesionistas esperando revisión.</InfoBox>
+  ) : (
+    <div class="layout">
+      <section class="card cola">
+        <h2 class="strong" style="padding: 4px 8px 10px">Por validar · {pendientes.length}</h2>
+        {pendientes.map((x) => (
+          <a href={`?id=${x.id}`} class:list={['item', { on: x.id === p.id }]} aria-current={x.id === p.id ? 'true' : undefined}>
+            <Avatar nombre={x.nombre} size={38} />
+            <span class="stack"><span class="strong small">{x.nombre}</span><span class="tiny muted">{x.oficio} · {fechaCorta(x.alta)}</span></span>
+          </a>
+        ))}
+      </section>
+
+      <div class="stack gap-20">
+        <section class="card card-pad stack gap-20">
+          <div class="row gap-16"><Avatar nombre={p.nombre} size={52} /><span class="stack gap-4"><span class="strong" style="font-size: 18px">{p.nombre}</span><span class="small muted">Se registró el {fecha(p.alta)}</span></span></div>
+          <div class="grid-2" style="gap: 18px 24px">
+            <div class="stack gap-6"><span class="eyebrow">Correo</span><span>{p.correo}</span></div>
+            <div class="stack gap-6"><span class="eyebrow">Teléfono</span><span>{p.telefono ?? '—'}</span></div>
+            <div class="stack gap-6"><span class="eyebrow">Oficio</span><span>{p.oficio}</span></div>
+            <div class="stack gap-6"><span class="eyebrow">Experiencia</span><span>{p.experiencia} años</span></div>
+            <div class="stack gap-6 span-2"><span class="eyebrow">Zona de trabajo</span><span>{p.zona}</span></div>
+            <div class="stack gap-6 span-2"><span class="eyebrow">Descripción</span><span class="muted">{p.descripcion || '—'}</span></div>
+          </div>
+        </section>
+        <section class="card card-pad stack gap-16">
+          <h2 class="h2">Documentos</h2>
+          <div class="grid-2">
+            {DOCUMENTOS.map((d) => (
+              <div class="doc">
+                <div class="foto" style="height: 150px; border-radius: 0" role="img" aria-label={d.vista}><Icon name={d.icono} size={32} />{d.vista}</div>
+                <div class="stack gap-8" style="padding: 14px">
+                  <span class="strong small">{d.titulo}</span>
+                  <span class="tiny muted">{d.archivo}</span>
+                  <button type="button" class="btn btn-secondary btn-sm" style="align-self: flex-start"><Icon name="eye" size={16} />{d.boton}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <span class="tiny muted row gap-8"><Icon name="lock" size={16} />Solo los administradores pueden ver estos documentos.</span>
+        </section>
+      </div>
+
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Decisión</h2>
+        <form method="post" action="/api/admin/validar" class="stack gap-16">
+          <input type="hidden" name="id" value={p.id} />
+          <fieldset class="stack gap-12" style="border: 0; margin: 0; padding: 0">
+            <legend class="label" style="margin-bottom: 12px">Antes de aprobar, revisa que:</legend>
+            <label class="check small"><input type="checkbox" name="c1" /> El nombre coincide con la INE</label>
+            <label class="check small"><input type="checkbox" name="c2" /> La INE se lee bien y está vigente</label>
+            <label class="check small"><input type="checkbox" name="c3" /> El certificado corresponde al oficio</label>
+          </fieldset>
+          <div class="field">
+            <label class="label" for="motivo">Motivo (obligatorio si rechazas)</label>
+            <textarea class="input" id="motivo" name="motivo" rows="3" placeholder="Ej. La foto de la INE está borrosa. Súbela de nuevo."></textarea>
+          </div>
+          <button type="submit" name="decision" value="aprobar" class="btn btn-primary btn-block"><Icon name="check" size={16} />Aprobar profesionista</button>
+          <button type="submit" name="decision" value="rechazar" class="btn btn-danger btn-block"><Icon name="x" size={16} />Rechazar registro</button>
+        </form>
+        <p class="tiny muted">Si lo apruebas, aparece en las búsquedas. Si lo rechazas, ve el motivo al iniciar sesión y puede volver a enviar sus documentos.</p>
+      </section>
+    </div>
+  )}
+</PanelLayout>
+
+<style>
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+  .cola { padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; color: inherit; }
+  .item:hover { background: var(--bg); text-decoration: none; }
+  .item.on { background: var(--pri-soft); outline: 1px solid var(--pri-line); }
+  .gap-6 { gap: 6px; }
+  .doc { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+</style>

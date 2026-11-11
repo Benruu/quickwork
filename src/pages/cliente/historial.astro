@@ -1,0 +1,83 @@
+---
+// Cliente · Historial y calificación
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import ProfesionistaMini from '../../components/ProfesionistaMini.astro';
+import FotoPlaceholder from '../../components/FotoPlaceholder.astro';
+import CalificacionForm from '../../components/react/CalificacionForm';
+import { evidenciaDe, historialCliente, nombre, profesionista, totalDe } from '../../lib/datos';
+import { dinero, fecha, fechaHora, hora } from '../../lib/formato';
+
+const usuario = Astro.locals.usuario!;
+const { actual, otros } = historialCliente(usuario.id);
+const pro = profesionista(actual.profesionistaId)!;
+const evidencia = evidenciaDe(actual.folio);
+const primerNombre = pro.nombre.split(' ')[0];
+const yaCalificada = Astro.url.searchParams.get('aviso') === 'calificada';
+---
+<PanelLayout rol="cliente" activo="historial" ruta="Historial y calificación">
+  <PageHeader titulo="Historial y calificación" descripcion="Consulta tus servicios completados y comparte cómo fue tu experiencia.">
+    <span slot="accion" class="tiny muted">{otros.length + 1} servicios completados</span>
+  </PageHeader>
+
+  <div class="main-aside-wide">
+    <div class="stack gap-20">
+      <section class="card card-pad stack gap-16">
+        <div class="row between"><span class="tiny muted">SERVICIO {actual.folio}</span><Chip estado="completado" /></div>
+        <h2 class="titulo-servicio">{actual.titulo}</h2>
+        <ProfesionistaMini p={pro} size={48} />
+        <span class="dato"><Icon name="calendar" />{fecha(actual.fecha)} · {hora(actual.fecha)} a 17:00 h</span>
+        <span class="dato"><Icon name="map-pin" />{actual.direccion}</span>
+        <hr class="divider" />
+        <div class="row between"><span class="small muted">Total del servicio</span><span class="total">{dinero(totalDe(actual))} MXN</span></div>
+      </section>
+
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Evidencia del resultado</h2>
+        <div class="grid-2">
+          <div class="stack gap-8"><FotoPlaceholder src={evidencia.antes.src} texto={evidencia.antes.texto} alto={150} /><span class="tiny muted">{evidencia.antes.texto}</span></div>
+          <div class="stack gap-8"><FotoPlaceholder src={evidencia.despues.src} texto={evidencia.despues.texto} alto={150} /><span class="tiny muted">{evidencia.despues.texto}</span></div>
+        </div>
+        <p class="small" style="color: var(--ink)">{evidencia.descripcion}</p>
+        <span class="tiny muted">Compartida por {primerNombre} · {fechaHora(evidencia.despues.fecha)}</span>
+      </section>
+    </div>
+
+    <div class="stack gap-20">
+      <section class="card card-pad stack gap-12">
+        <h2 class="h2">¿Cómo fue tu experiencia?</h2>
+        <p class="small muted">Tu opinión ayuda a otros clientes a elegir con confianza.</p>
+        {yaCalificada ? (
+          <p class="strong" style="color: #22694a">Ya calificaste este servicio. ¡Gracias!</p>
+        ) : (
+          <CalificacionForm client:load folio={actual.folio} />
+        )}
+      </section>
+
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Otros servicios completados</h2>
+        {otros.map((s, i) => (
+          <>
+            {i > 0 && <hr class="divider" />}
+            <div class="stack gap-4">
+              <span class="strong">{s.titulo}</span>
+              <span class="tiny muted">{s.folio} · {fecha(s.fecha).replace(' 2026', '')} 2026 · {nombre(s.profesionistaId)}</span>
+              {s.estrellas ? (
+                <span class="tiny"><span class="stars">{'★'.repeat(s.estrellas)}<span style="color: #d3dbe3">{'★'.repeat(5 - s.estrellas)}</span></span> <span style="color: #8a5a00">· Ya calificado</span></span>
+              ) : (
+                <a href="#" class="tiny">Calificar →</a>
+              )}
+            </div>
+          </>
+        ))}
+      </section>
+    </div>
+  </div>
+</PanelLayout>
+
+<style>
+  .titulo-servicio { font-size: 20px; font-weight: 700; }
+  .total { font-size: 22px; font-weight: 700; color: var(--ink); }
+</style>

@@ -1,0 +1,76 @@
+---
+// Profesionista · Inicio
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import StatCard from '../../components/ui/StatCard.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import { HOY, nombre, profesionista, servicioActivoProfesionista, solicitudesDeProfesionista } from '../../lib/datos';
+import { fechaConDia, fechaHora, hora } from '../../lib/formato';
+
+const usuario = Astro.locals.usuario!;
+const yo = profesionista(usuario.id)!;
+const nuevas = solicitudesDeProfesionista(usuario.id, ['por_cotizar']);
+const proximo = servicioActivoProfesionista(usuario.id);
+const PASOS = [
+  { icono: 'inbox', titulo: 'Recibe y acepta', texto: 'Elige tus solicitudes' },
+  { icono: 'file-text', titulo: 'Envía tu cotización', texto: 'Define conceptos y precios' },
+  { icono: 'map-pin', titulo: 'Notifica tu llegada', texto: 'Confirma la visita' },
+  { icono: 'camera', titulo: 'Registra evidencia', texto: 'Comparte tu trabajo' },
+];
+---
+<PanelLayout rol="profesionista" activo="inicio" ruta="Inicio">
+  <PageHeader titulo={`¡Hola, ${yo.nombre.split(' ')[0]}!`} descripcion="Este es el resumen de tu actividad. Hagamos que hoy sea un buen día de trabajo.">
+    <Chip slot="accion" tono="verde">Perfil aprobado</Chip>
+  </PageHeader>
+
+  <div class="grid-4">
+    <StatCard titulo="Solicitudes nuevas" valor={nuevas.length} icono="inbox" detalle="Esperan tu respuesta" />
+    <StatCard titulo="Servicios de hoy" valor={proximo ? 1 : 0} icono="calendar" detalle={proximo ? `Tu próxima visita es a las ${hora(proximo.fecha)}` : 'Sin visitas hoy'} />
+    <StatCard titulo="Servicios realizados" valor={yo.servicios} icono="briefcase" detalle="Experiencia que genera confianza" />
+    <StatCard titulo="Índice de confiabilidad" valor={`${yo.confianza} / 100`} icono="shield-check" detalle={`Nivel excelente · Promedio ${yo.calificacion} ★`} />
+  </div>
+
+  <div class="dos">
+    {proximo && (
+      <section class="card card-pad stack gap-16">
+        <div class="row between"><h2 class="h2">Tu próximo servicio</h2><span class="tiny muted">Hoy · {fechaConDia(HOY).split(' ').slice(0, 3).join(' ')}</span></div>
+        <div class="row between"><span class="eyebrow">Servicio {proximo.folio}</span><Chip tono="teal">Visita programada</Chip></div>
+        <h3 class="titulo-servicio">{proximo.titulo}</h3>
+        <span class="strong">{nombre(proximo.clienteId)}</span>
+        <span class="dato"><Icon name="map-pin" />{proximo.direccion}</span>
+        <span class="dato"><Icon name="calendar" />{fechaHora(proximo.fecha)}</span>
+        <a href="/profesionista/llegada" class="btn btn-primary btn-lg" style="align-self: flex-start"><Icon name="map-pin" />Ver servicio y notificar llegada</a>
+      </section>
+    )}
+    <section class="card card-dark oportunidad stack gap-20">
+      <h2 class="titulo-oscuro">Tu siguiente oportunidad está aquí.</h2>
+      <p class="texto-oscuro">Tienes {nuevas.length} solicitudes nuevas en tu zona. Revisa los detalles y elige las que se ajustan a tu agenda.</p>
+      <a href="/profesionista/solicitudes" class="btn btn-primary btn-lg btn-block"><Icon name="arrow-right" />Ver solicitudes</a>
+      <span class="tip"><Icon name="lightbulb" size={16} />Responder a tiempo ayuda a fortalecer tu reputación.</span>
+    </section>
+  </div>
+
+  <section class="card card-pad stack gap-16">
+    <div class="row between"><h2 class="h2">Tu trabajo, paso a paso</h2><span class="tiny muted">Todo desde tu panel</span></div>
+    <div class="grid-4">
+      {PASOS.map((p) => (
+        <div class="row gap-12">
+          <span class="paso-icono"><Icon name={p.icono} size={18} /></span>
+          <span class="stack gap-4"><span class="small" style="color: var(--ink)">{p.titulo}</span><span class="tiny muted">{p.texto}</span></span>
+        </div>
+      ))}
+    </div>
+  </section>
+</PanelLayout>
+
+<style>
+  .dos { display: grid; grid-template-columns: minmax(0, 1fr) 436px; gap: 24px; align-items: start; }
+  .titulo-servicio { font-size: 22px; font-weight: 700; }
+  .oportunidad { padding: 32px 28px; }
+  .titulo-oscuro { font-size: 24px; line-height: 1.3; font-weight: 700; color: #fff; }
+  .texto-oscuro { color: #c3d0dc; font-size: 14px; line-height: 1.6; }
+  .tip { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #c3d0dc; }
+  .tip :global(svg) { color: var(--teal-light); }
+  .paso-icono { width: 40px; height: 40px; border-radius: 8px; background: var(--pri-soft); color: var(--pri-ink); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+</style>

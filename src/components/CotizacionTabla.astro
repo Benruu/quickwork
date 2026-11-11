@@ -1,0 +1,41 @@
+---
+// Tabla de conceptos + subtotal, IVA 16 % y total.
+import { dinero, totales } from '../lib/formato';
+import type { Cotizacion } from '../lib/tipos';
+interface Props {
+  cotizacion: Cotizacion;
+  etiquetaTotal?: string;
+}
+const { cotizacion, etiquetaTotal = 'Total a pagar' } = Astro.props;
+const t = totales(cotizacion.conceptos);
+---
+<div class="stack gap-16">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Concepto</th><th style="text-align: center">Cant.</th><th class="num">Importe MXN</th></tr>
+      </thead>
+      <tbody>
+        {cotizacion.conceptos.map((c) => (
+          <tr>
+            <td style="color: var(--ink)">{c.concepto}</td>
+            <td style="text-align: center">{c.cantidad}</td>
+            <td class="num strong">{dinero(c.cantidad * c.precio)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <div class="totales">
+    <div class="row between"><span>Subtotal</span><span>{dinero(t.subtotal)}</span></div>
+    <div class="row between"><span>IVA (16%)</span><span>{dinero(t.iva)}</span></div>
+    <hr class="divider" />
+    <div class="row between total"><span>{etiquetaTotal}</span><span class="monto">{dinero(t.total)} MXN</span></div>
+  </div>
+</div>
+
+<style>
+  .totales { background: #f4f7fa; border-radius: 10px; padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 10px; color: var(--text); font-size: 13px; }
+  .total { color: var(--ink); font-weight: 700; font-size: 15px; align-items: baseline; }
+  .monto { font-size: 26px; color: var(--pri); }
+</style>

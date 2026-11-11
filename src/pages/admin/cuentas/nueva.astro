@@ -1,0 +1,16 @@
+---
+// Admin · Crear cuenta
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PageHeader from '../../../components/ui/PageHeader.astro';
+import Icon from '../../../components/ui/Icon.astro';
+import CuentaForm from '../../../components/CuentaForm.astro';
+---
+<PanelLayout rol="admin" activo="cuentas" ruta="Cuentas / Crear cuenta" titulo="Crear cuenta">
+  <a href="/admin/cuentas" class="volver"><Icon name="arrow-left" size={16} />Volver a cuentas</a>
+  <PageHeader titulo="Crear cuenta" descripcion="Da de alta a un cliente, profesionista o administrador." />
+  <CuentaForm />
+</PanelLayout>
+
+<style>
+  .volver { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; align-self: flex-start; }
+</style>

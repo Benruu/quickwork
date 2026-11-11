@@ -1,0 +1,20 @@
+---
+// Admin · Editar cuenta
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PageHeader from '../../../components/ui/PageHeader.astro';
+import Icon from '../../../components/ui/Icon.astro';
+import CuentaForm from '../../../components/CuentaForm.astro';
+import { perfil } from '../../../lib/datos';
+
+const cuenta = perfil(Astro.params.id ?? '');
+if (!cuenta) return Astro.redirect('/admin/cuentas');
+---
+<PanelLayout rol="admin" activo="cuentas" ruta="Cuentas / Editar cuenta" titulo="Editar cuenta">
+  <a href="/admin/cuentas" class="volver"><Icon name="arrow-left" size={16} />Volver a cuentas</a>
+  <PageHeader titulo="Editar cuenta" descripcion={`Actualiza los datos, el estado o la contraseña de ${cuenta.nombre}.`} />
+  <CuentaForm cuenta={cuenta} />
+</PanelLayout>
+
+<style>
+  .volver { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; align-self: flex-start; }
+</style>

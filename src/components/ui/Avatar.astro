@@ -1,0 +1,24 @@
+---
+// Avatar con iniciales. Cuando haya fotos en Supabase Storage, pasar "src".
+import { iniciales } from '../../lib/formato';
+
+interface Props {
+  nombre: string;
+  size?: number;
+  src?: string;
+}
+const { nombre, size = 40, src } = Astro.props;
+const fontSize = Math.round(size * 0.36);
+---
+{src ? (
+  <img src={src} alt="" width={size} height={size} style={`width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;flex:none`} />
+) : (
+  <span class="avatar" style={`width:${size}px;height:${size}px;font-size:${fontSize}px`} aria-hidden="true">{iniciales(nombre)}</span>
+)}
+
+<style>
+  .avatar {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    border-radius: 50%; background: var(--pri-soft); color: var(--pri-ink); font-weight: 700;
+  }
+</style>

@@ -1,0 +1,39 @@
+---
+// Profesionista · Cotización del servicio
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import InfoBox from '../../components/ui/InfoBox.astro';
+import ServicioLateral from '../../components/ServicioLateral.astro';
+import CotizacionEditor from '../../components/react/CotizacionEditor';
+import { nombre, solicitud, solicitudesDeProfesionista } from '../../lib/datos';
+
+const usuario = Astro.locals.usuario!;
+const pedido = Astro.url.searchParams.get('folio');
+const pendientes = solicitudesDeProfesionista(usuario.id, ['por_cotizar']);
+const s = (pedido ? solicitud(pedido) : undefined) ?? pendientes[0];
+const esMia = s && s.profesionistaId === usuario.id;
+const cliente = s ? nombre(s.clienteId).split(' ')[0] : '';
+---
+<PanelLayout rol="profesionista" activo="cotizar" ruta="Cotizar servicio">
+  <PageHeader titulo="Cotización del servicio" descripcion="Define el alcance y los costos antes de comenzar el trabajo.">
+    <Chip slot="accion" tono="gris">{s?.cotizacion ? 'Enviada' : 'Borrador'}</Chip>
+  </PageHeader>
+
+  {!s || !esMia ? (
+    <InfoBox titulo="No hay servicios por cotizar">Cuando aceptes una solicitud, aquí podrás preparar su cotización.</InfoBox>
+  ) : (
+    <div class="main-aside">
+      <section class="card card-pad stack gap-16">
+        <div class="row between"><h2 class="h2">Conceptos de la cotización</h2><span class="tiny muted">Moneda: MXN</span></div>
+        <CotizacionEditor client:load folio={s.folio} nombreCliente={cliente} inicial={s.cotizacion?.conceptos} />
+      </section>
+      <div class="stack gap-20">
+        <ServicioLateral s={s} etiqueta="Servicio aceptado" cita />
+        <InfoBox titulo="Precios claros, mejores acuerdos">La cotización se enviará a {cliente} para su revisión. Espera su aceptación y su pago antes de realizar el trabajo.</InfoBox>
+        <span class="tiny muted row gap-8"><Icon name="clock" size={16} />Cotización válida por 7 días desde su envío.</span>
+      </div>
+    </div>
+  )}
+</PanelLayout>

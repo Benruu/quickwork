@@ -1,0 +1,94 @@
+---
+// Cliente · Inicio
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import StatCard from '../../components/ui/StatCard.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import ProfesionistaMini from '../../components/ProfesionistaMini.astro';
+import { HOY, ICONO_OFICIO, OFICIOS, nombre, profesionista, servicioActivoCliente, solicitudesDeCliente, totalDe } from '../../lib/datos';
+import { dinero, fecha, fechaConDia, fechaHora, hora } from '../../lib/formato';
+
+const usuario = Astro.locals.usuario!;
+const mias = solicitudesDeCliente(usuario.id);
+const activas = mias.filter((s) => !['completado', 'denegada', 'cancelada'].includes(s.estado));
+const porRevisar = mias.filter((s) => s.estado === 'por_confirmar');
+const completadas = mias.filter((s) => s.estado === 'completado');
+const proximo = servicioActivoCliente(usuario.id);
+const pro = proximo ? profesionista(proximo.profesionistaId) : undefined;
+const recientes = activas.filter((s) => s.folio !== proximo?.folio).slice(0, 3);
+const primerNombre = usuario.nombre.split(' ')[0];
+---
+<PanelLayout rol="cliente" activo="inicio" ruta="Inicio">
+  <PageHeader titulo={`¡Hola, ${primerNombre}!`} descripcion="Todo lo que necesitas para tu hogar, en un mismo lugar.">
+    <span slot="accion" class="muted small">{fechaConDia(HOY)}</span>
+  </PageHeader>
+
+  <div class="grid-4">
+    <StatCard titulo="Solicitudes activas" valor={activas.length} icono="inbox" detalle={proximo ? 'Una visita programada' : 'Sin visitas programadas'} />
+    <StatCard titulo="Cotizaciones por revisar" valor={porRevisar.length} icono="inbox" detalle="Elige la mejor opción" />
+    <StatCard titulo="Servicios completados" valor={completadas.length} icono="inbox" detalle="Gracias por tu confianza" />
+    <StatCard titulo="Próxima visita" valor={proximo ? hora(proximo.fecha) : '—'} icono="inbox" detalle={proximo ? `Hoy · ${proximo.oficio}` : 'Sin visitas'} />
+  </div>
+
+  <div class="dos">
+    {proximo && pro && (
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Tu próximo servicio</h2>
+        <div class="row between">
+          <span class="eyebrow">Servicio {proximo.folio}</span>
+          <Chip tono="teal">Visita programada</Chip>
+        </div>
+        <h3 class="titulo-servicio">{proximo.titulo}</h3>
+        <ProfesionistaMini p={pro} size={48} />
+        <span class="dato"><Icon name="map-pin" />{proximo.direccion}</span>
+        <span class="dato"><Icon name="calendar" />{fechaHora(proximo.fecha)}</span>
+        <hr class="divider" />
+        <div class="row between wrap gap-12">
+          <span class="strong total">Total acordado: {dinero(totalDe(proximo))} MXN</span>
+          <a href="/cliente/seguimiento" class="btn btn-primary btn-lg">Ver seguimiento</a>
+        </div>
+      </section>
+    )}
+
+    <section class="card card-dark buscar stack gap-20">
+      <Icon name="search" size={26} class="lupa" />
+      <h2 class="titulo-oscuro">¿Qué necesita tu hogar hoy?</h2>
+      <p class="texto-oscuro">Encuentra profesionistas verificados en tu zona. Compara su experiencia y solicita una cotización sin compromiso.</p>
+      <a href="/cliente/buscar" class="btn btn-primary btn-lg btn-block">Buscar un profesionista</a>
+      <span class="oficios">{OFICIOS.slice(0, 4).join(' · ')}</span>
+    </section>
+  </div>
+
+  <section class="card card-pad stack gap-16">
+    <h2 class="h2">Tus solicitudes recientes</h2>
+    {recientes.length === 0 && <p class="muted">Aún no tienes otras solicitudes.</p>}
+    {recientes.map((s, i) => (
+      <>
+        {i > 0 && <hr class="divider" />}
+        <div class="reciente">
+          <Icon name={ICONO_OFICIO[s.oficio] ?? 'wrench'} size={22} class="icono-oficio" />
+          <div class="stack gap-4" style="flex: 1">
+            <span class="strong">{s.titulo}</span>
+            <span class="muted small">{s.folio} · {nombre(s.profesionistaId)} · {fecha(s.fecha)}</span>
+          </div>
+          <Chip estado={s.estado} />
+          <a href="/cliente/solicitudes" class="small nowrap">{s.estado === 'por_confirmar' ? 'Revisar' : 'Ver detalle'} →</a>
+        </div>
+      </>
+    ))}
+  </section>
+</PanelLayout>
+
+<style>
+  .dos { display: grid; grid-template-columns: minmax(0, 1fr) 436px; gap: 24px; align-items: start; }
+  .titulo-servicio { font-size: 22px; font-weight: 700; }
+  .total { font-size: 16px; }
+  .buscar { padding: 32px 28px; }
+  .buscar :global(.lupa) { color: var(--teal-light); }
+  .titulo-oscuro { font-size: 24px; font-weight: 700; color: #fff; }
+  .texto-oscuro { color: #c3d0dc; font-size: 14px; line-height: 1.6; }
+  .oficios { font-size: 12px; color: #c3d0dc; }
+  .reciente { display: flex; align-items: center; gap: 16px; }
+  .reciente :global(.icono-oficio) { color: var(--pri); }
+</style>

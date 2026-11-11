@@ -1,0 +1,118 @@
+---
+// Cliente · Buscar profesionistas
+// Filtros que sí funcionan: oficio, zona y calificación mínima.
+// (Se quitaron distancia y disponibilidad: necesitan geolocalización y agenda.)
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Avatar from '../../components/ui/Avatar.astro';
+import Chip from '../../components/ui/Chip.astro';
+import InfoBox from '../../components/ui/InfoBox.astro';
+import { OFICIOS, ZONAS, buscarProfesionistas } from '../../lib/datos';
+
+const q = Astro.url.searchParams;
+const oficio = q.get('oficio') ?? 'Plomería';
+const zona = q.get('zona') ?? '';
+const minimo = Number(q.get('minimo') ?? 0);
+const resultados = buscarProfesionistas({ oficio, zona, minimo });
+
+const urlCon = (cambios: Record<string, string>) => {
+  const p = new URLSearchParams({ oficio, zona, minimo: String(minimo), ...cambios });
+  return `/cliente/buscar?${p}`;
+};
+const OPCIONES_MINIMO = [
+  { valor: 4.8, texto: '4.8 o más' },
+  { valor: 4.5, texto: '4.5 o más' },
+  { valor: 0, texto: 'Cualquiera' },
+];
+---
+<PanelLayout rol="cliente" activo="buscar" ruta="Buscar profesionistas">
+  <PageHeader titulo="Encuentra a tu profesionista" descripcion="Compara perfiles verificados y elige la ayuda adecuada para tu hogar." />
+
+  <form method="get" class="card buscador">
+    <div class="field">
+      <label class="label" for="oficio">¿Qué servicio necesitas?</label>
+      <select class="input" id="oficio" name="oficio">
+        {OFICIOS.map((o) => <option selected={o === oficio}>{o}</option>)}
+      </select>
+    </div>
+    <div class="field">
+      <label class="label" for="zona">Zona o colonia</label>
+      <select class="input" id="zona" name="zona">
+        <option value="">Todas las zonas</option>
+        {ZONAS.map((z) => <option selected={z === zona}>{z}</option>)}
+      </select>
+    </div>
+    <input type="hidden" name="minimo" value={minimo} />
+    <button type="submit" class="btn btn-primary btn-lg">Buscar</button>
+  </form>
+
+  <div class="resultados-layout">
+    <aside class="card filtros">
+      <h2 class="h2">Filtros</h2>
+      <div class="stack gap-12">
+        <span class="strong small">Calificación mínima</span>
+        <div class="stack gap-8">
+          {OPCIONES_MINIMO.map((o) => (
+            <a href={urlCon({ minimo: String(o.valor) })} class:list={['opcion', { on: minimo === o.valor }]} aria-current={minimo === o.valor ? 'true' : undefined}>
+              {o.valor > 0 && <span class="stars">★</span>} {o.texto}
+            </a>
+          ))}
+        </div>
+      </div>
+      <hr class="divider" />
+      <div class="stack gap-8">
+        <span class="strong small">Confianza</span>
+        <span class="muted small">Todos los perfiles fueron revisados por QuickWork antes de aparecer aquí.</span>
+      </div>
+      <a href="/cliente/buscar" class="small">Limpiar filtros</a>
+    </aside>
+
+    <section class="stack gap-16">
+      <div class="row between">
+        <span class="strong">{resultados.length} {resultados.length === 1 ? 'profesionista' : 'profesionistas'} de {oficio.toLowerCase()}</span>
+        <span class="muted small">Mejor reputación primero</span>
+      </div>
+
+      {resultados.length === 0 ? (
+        <InfoBox titulo="Sin resultados">Prueba con otra zona o baja la calificación mínima.</InfoBox>
+      ) : (
+        <div class="grid-3">
+          {resultados.map((p) => (
+            <div class="stack gap-12">
+              <article class="card perfil">
+                <Avatar nombre={p.nombre} size={120} src={p.foto} />
+                <div class="stack gap-4" style="align-items: center">
+                  <h3 class="nombre">{p.nombre}</h3>
+                  <span class="muted">{p.especialidad}</span>
+                </div>
+                <Chip tono="verde">Perfil verificado</Chip>
+                <hr class="divider" style="width: 100%" />
+                <div class="metricas">
+                  <div class="stack"><span class="num">{p.calificacion.toFixed(1)} <span class="stars">★</span></span><span class="tiny muted">Calificación</span></div>
+                  <div class="stack" style="align-items: flex-end"><span class="num">{p.servicios}</span><span class="tiny muted">Servicios</span></div>
+                </div>
+                <span class="tiny muted">Confianza {p.confianza}/100</span>
+              </article>
+              <span class="small muted">{p.lema ?? p.oficio}{p.respondeEn && ` · Responde en ${p.respondeEn}`}</span>
+              <a href={`/cliente/solicitar?pro=${p.id}`} class="btn btn-primary btn-lg btn-block">Solicitar servicio</a>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  </div>
+</PanelLayout>
+
+<style>
+  .buscador { padding: 20px 24px; display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: end; }
+  .buscador .btn { min-width: 160px; }
+  .resultados-layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .filtros { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .opcion { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 6px 12px; border-radius: 999px; font-size: 13px; color: var(--text); background: #eef1f4; }
+  .opcion:hover { text-decoration: none; color: var(--ink); }
+  .opcion.on { background: var(--pri-soft); color: var(--pri-ink); font-weight: 600; }
+  .perfil { padding: 24px 20px 18px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+  .nombre { font-size: 17px; font-weight: 700; }
+  .metricas { width: 100%; display: flex; justify-content: space-between; text-align: left; }
+  .num { font-size: 22px; font-weight: 700; color: var(--ink); }
+</style>

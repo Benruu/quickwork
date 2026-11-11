@@ -1,0 +1,88 @@
+---
+// Profesionista · Mi índice de confiabilidad
+// Índice (0–100) = 70 % calificación (estrellas ÷ 5 × 100) + 30 % servicios completados sin cancelar.
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Avatar from '../../components/ui/Avatar.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import { profesionista, resenasDe } from '../../lib/datos';
+import { fecha, mesAnio } from '../../lib/formato';
+
+const usuario = Astro.locals.usuario!;
+const yo = profesionista(usuario.id)!;
+const resenas = resenasDe(usuario.id);
+const porCalificacion = Math.round((yo.calificacion / 5) * 100); // 98
+const completados = 92; // % de servicios completados sin cancelar (viene de la vista v_profesionistas)
+const indice = Math.round(0.7 * porCalificacion + 0.3 * completados);
+const nivel = indice >= 90 ? 'Nivel excelente' : indice >= 75 ? 'Nivel bueno' : 'En crecimiento';
+---
+<PanelLayout rol="profesionista" activo="reputacion" ruta="Mi índice de confiabilidad">
+  <PageHeader titulo="Tu reputación profesional" descripcion="Cada buen servicio fortalece la confianza de tus clientes.">
+    <Chip slot="accion" tono="gris">Actualizado hoy</Chip>
+  </PageHeader>
+
+  <div class="arriba">
+    <section class="card card-dark indice">
+      <div class="row between"><span class="strong" style="color: #fff">Índice de confiabilidad</span><Icon name="shield-check" size={20} class="escudo" /></div>
+      <span class="valor">{indice}<span class="de"> / 100</span></span>
+      <Chip tono="verde" class="chip-inicio">{nivel}</Chip>
+      <p class="texto">Tu constancia y calidad de servicio te distinguen. Sigue trabajando con este compromiso.</p>
+    </section>
+    <div class="stack gap-16">
+      <div class="grid-2" style="gap: 16px">
+        <section class="card card-pad stack gap-8">
+          <span class="small muted">Promedio de estrellas</span>
+          <span class="row gap-12"><span class="num">{yo.calificacion.toFixed(1)}</span><span class="stars" style="font-size: 18px">★★★★★</span></span>
+          <span class="tiny muted">{yo.resenas} reseñas de clientes</span>
+        </section>
+        <section class="card card-pad stack gap-8">
+          <span class="small muted">Servicios realizados</span>
+          <span class="num">{yo.servicios}</span>
+          <span class="tiny muted">Desde {mesAnio(yo.alta)}</span>
+        </section>
+      </div>
+      <section class="card card-pad stack gap-12">
+        <span class="strong small">Así se calcula tu índice</span>
+        {[
+          ['Calificación de clientes (70 %)', porCalificacion],
+          ['Servicios sin cancelar (30 %)', completados],
+        ].map(([t, v]) => (
+          <div class="barra">
+            <span class="tiny muted">{t}</span>
+            <div class="progress"><span style={`width: ${v}%`}></span></div>
+            <span class="tiny" style="color: var(--ink)">{v}%</span>
+          </div>
+        ))}
+      </section>
+    </div>
+  </div>
+
+  <div class="row between">
+    <h2 class="h2" style="font-size: 20px">Lo que dicen tus clientes</h2>
+    <span class="tiny muted">{resenas.length} reseñas recientes de {yo.resenas}</span>
+  </div>
+  <div class="grid-3">
+    {resenas.map((r) => (
+      <article class="card resena">
+        <div class="row gap-12"><Avatar nombre={r.autor} size={32} /><span class="stack"><span class="small" style="color: var(--ink)">{r.autor}</span><span class="tiny muted">{fecha(r.fecha)}</span></span></div>
+        <span class="stars" aria-label={`${r.estrellas} de 5 estrellas`}>{'★'.repeat(r.estrellas)}</span>
+        <p class="small" style="color: var(--ink)">"{r.comentario}"</p>
+        <span class="tiny muted" style="margin-top: auto">{r.servicio} · Servicio verificado</span>
+      </article>
+    ))}
+  </div>
+</PanelLayout>
+
+<style>
+  .arriba { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 20px; }
+  .indice { padding: 28px; display: flex; flex-direction: column; gap: 18px; }
+  .indice :global(.escudo) { color: var(--teal-light); }
+  .valor { font-size: 72px; font-weight: 700; line-height: 1; color: #fff; }
+  .de { font-size: 22px; font-weight: 400; color: #c3d0dc; }
+  .texto { color: #c3d0dc; font-size: 14px; line-height: 1.6; }
+  :global(.chip-inicio) { align-self: flex-start; }
+  .num { font-size: 32px; font-weight: 700; color: var(--ink); line-height: 1; }
+  .barra { display: grid; grid-template-columns: 220px 1fr 40px; gap: 16px; align-items: center; }
+  .resena { padding: 20px; display: flex; flex-direction: column; gap: 14px; min-height: 216px; }
+</style>

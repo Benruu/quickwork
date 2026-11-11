@@ -1,0 +1,49 @@
+---
+// Elegir cómo continuar: iniciar sesión o registrarse (cliente o profesionista).
+import AuthLayout from '../layouts/AuthLayout.astro';
+import Icon from '../components/ui/Icon.astro';
+
+const OPCIONES = [
+  { icono: 'log-in', titulo: 'Ya tengo una cuenta', texto: 'Continúa con tus solicitudes y servicios.', href: '/login', boton: 'Iniciar sesión', principal: true },
+  { icono: 'user-plus', titulo: 'Quiero unirme a QuickWork como cliente', texto: 'Crea tu cuenta para buscar y contratar servicios para tu hogar.', href: '/registro', boton: 'Registrarme como cliente' },
+  { icono: 'user-plus', titulo: 'Quiero unirme a QuickWork como profesionista', texto: 'Crea tu perfil y envía tus documentos a revisión.', href: '/registro/profesionista', boton: 'Registrarme como profesionista' },
+];
+---
+<AuthLayout
+  titulo="Bienvenido"
+  ruta="Bienvenido a QuickWork"
+  etiqueta="PARA PROFESIONISTAS Y CLIENTES"
+  promesa="El siguiente paso de tu oficio."
+  texto="Todo lo que necesitas para conectar con clientes y gestionar tu trabajo, en un solo lugar."
+  beneficios={['Recibe solicitudes en tu zona', 'Cotiza y organiza tus servicios', 'Haz crecer tu reputación']}
+  lema="Tu oficio. Más oportunidades."
+>
+  <div class="stack gap-24">
+    <div class="stack gap-12">
+      <h1 class="h1" style="font-size: 34px">Tu espacio en QuickWork</h1>
+      <p class="muted">Elige cómo quieres continuar.</p>
+    </div>
+    {OPCIONES.map((o) => (
+      <section class="card opcion">
+        <div class="row gap-16">
+          <span class:list={['icono', { principal: o.principal }]}><Icon name={o.icono} size={22} /></span>
+          <div class="stack gap-4">
+            <h2 class="titulo">{o.titulo}</h2>
+            <span class="small muted">{o.texto}</span>
+          </div>
+        </div>
+        <a href={o.href} class:list={['btn', 'btn-block', o.principal ? 'btn-primary' : 'btn-secondary', o.principal && 'btn-lg']}>
+          {o.principal && <Icon name="arrow-right" size={16} />}{o.boton}
+        </a>
+      </section>
+    ))}
+    <p class="tiny muted">Para cuidar a nuestra comunidad, un administrador revisa la información de cada profesionista antes de activar su cuenta.</p>
+  </div>
+</AuthLayout>
+
+<style>
+  .opcion { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .icono { width: 44px; height: 44px; border-radius: 8px; background: #eef1f4; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .icono.principal { background: var(--pri-soft); color: var(--pri); }
+  .titulo { font-size: 18px; font-weight: 500; color: var(--ink); }
+</style>

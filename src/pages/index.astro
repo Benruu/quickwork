@@ -1,0 +1,76 @@
+---
+// Página de bienvenida (pública). Dos caminos: pedir un servicio u ofrecer tus servicios.
+import Base from '../layouts/Base.astro';
+import Logo from '../components/layout/Logo.astro';
+import Icon from '../components/ui/Icon.astro';
+import { PANEL_POR_ROL } from '../lib/config';
+
+const usuario = Astro.locals.usuario;
+---
+<Base titulo="Bienvenida">
+  <div class="pagina">
+    <header class="nav">
+      <Logo claro={false} />
+      <div class="row gap-12">
+        <span class="chip chip-teal">Para profesionistas y clientes</span>
+        {usuario ? (
+          <a href={PANEL_POR_ROL[usuario.rol]} class="btn btn-secondary btn-sm">Ir a mi panel</a>
+        ) : (
+          <a href="/login" class="btn btn-secondary btn-sm">Iniciar sesión</a>
+        )}
+      </div>
+    </header>
+
+    <main class="hero">
+      <div class="propuesta">
+        <span class="etiqueta">TU TALENTO MERECE MÁS OPORTUNIDADES</span>
+        <h1>Tu oficio, en buenas manos.</h1>
+        <p class="descripcion">QuickWork conecta a profesionistas de servicios a domicilio con clientes que necesitan su experiencia.</p>
+        <div class="row gap-12 wrap">
+          <a href="/acceso" class="btn btn-primary btn-lg"><Icon name="arrow-right" />Comenzar</a>
+          <a href="/registro" class="btn btn-secondary btn-lg">Necesito un servicio</a>
+        </div>
+        <span class="tiny muted">Un espacio para trabajar con confianza.</span>
+        <ul class="oficios">
+          {['Plomería', 'Electricidad', 'Albañilería', 'Y más oficios'].map((o) => (
+            <li><Icon name="check" size={14} />{o}</li>
+          ))}
+        </ul>
+      </div>
+
+      <figure class="foto-hero">
+        <img src="/img/hero-profesionista.jpg" alt="Profesionista sonriendo en una cocina" />
+        <figcaption class="confianza">
+          <span class="sello"><Icon name="shield-check" size={20} /></span>
+          <span class="stack gap-4"><b>La confianza empieza contigo</b><span class="tiny muted">Un perfil verificado. Un trabajo bien hecho.</span></span>
+        </figcaption>
+      </figure>
+    </main>
+
+    <footer class="pie">
+      <span>Más cerca de tus clientes. Más lejos en tu profesión.</span>
+      <span>© 2026 QuickWork</span>
+    </footer>
+  </div>
+</Base>
+
+<style>
+  .pagina { min-height: 100vh; display: flex; flex-direction: column; }
+  .nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 40px 80px 0; flex-wrap: wrap; }
+  .hero { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 576px; gap: 80px; align-items: center; padding: 40px 80px 60px; }
+  .propuesta { display: flex; flex-direction: column; gap: 24px; max-width: 640px; }
+  .etiqueta { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--pri); }
+  h1 { font-size: 64px; line-height: 1.08; font-weight: 700; color: var(--navy); }
+  .descripcion { font-size: 20px; line-height: 1.6; color: var(--text); }
+  .oficios { list-style: none; margin: 8px 0 0; padding: 0; display: flex; gap: 24px; flex-wrap: wrap; font-size: 13px; color: var(--ink); }
+  .oficios li { display: flex; align-items: center; gap: 6px; }
+  .oficios :global(svg) { color: var(--pri); }
+  .foto-hero { position: relative; margin: 0; height: 690px; border-radius: 20px; overflow: hidden; background: #e9eef2; }
+  .foto-hero img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+  .confianza {
+    position: absolute; left: 26px; right: 26px; bottom: 26px; background: #fff; border-radius: 12px;
+    padding: 18px 20px; display: flex; align-items: center; gap: 16px; font-size: 15px; color: var(--ink);
+  }
+  .sello { width: 46px; height: 46px; border-radius: 10px; background: var(--pri-soft); color: var(--pri); display: inline-flex; align-items: center; justify-content: center; }
+  .pie { display: flex; justify-content: space-between; padding: 28px 80px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+</style>

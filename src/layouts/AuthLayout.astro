@@ -1,0 +1,71 @@
+---
+// Pantallas de acceso: panel azul a la izquierda (460 px) y contenido a la derecha.
+import Base from './Base.astro';
+import Logo from '../components/layout/Logo.astro';
+import Icon from '../components/ui/Icon.astro';
+
+interface Props {
+  titulo: string; // <title> de la pestaña
+  ruta: string; // migas: "Acceso / Iniciar sesión"
+  etiqueta: string; // "PARA PROFESIONISTAS"
+  promesa: string; // título grande del panel
+  texto: string;
+  beneficios: string[];
+  lema: string;
+}
+const { titulo, ruta, etiqueta, promesa, texto, beneficios, lema } = Astro.props;
+---
+<Base titulo={titulo}>
+  <div class="acceso">
+    <aside class="presentacion">
+      <Logo />
+      <div class="propuesta">
+        <span class="etiqueta">{etiqueta}</span>
+        <p class="promesa">{promesa}</p>
+        <p class="texto">{texto}</p>
+        <span class="separador"></span>
+        <ul class="beneficios">
+          {beneficios.map((b) => (
+            <li><Icon name="circle-check" size={18} class="ok" />{b}</li>
+          ))}
+        </ul>
+      </div>
+      <span class="lema">{lema}</span>
+    </aside>
+
+    <section class="contenido">
+      <div class="encabezado">
+        <span class="muted small">{ruta}</span>
+        <a href="mailto:soporte@quickwork.demo" class="ayuda">¿Necesitas ayuda?</a>
+      </div>
+      <main class="centro"><slot /></main>
+      <div class="pie">
+        <span>© 2026 QuickWork</span>
+        <a href="#">Privacidad y términos</a>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .acceso { display: flex; flex-wrap: wrap; min-height: 100vh; }
+  .presentacion {
+    flex: 0 1 460px; min-height: 100vh; background: var(--navy); color: #fff;
+    padding: 48px; display: flex; flex-direction: column;
+  }
+  .propuesta { margin: auto 0; max-width: 364px; display: flex; flex-direction: column; }
+  .etiqueta { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; color: #c3d0dc; }
+  .promesa { margin-top: 24px; font-size: 40px; line-height: 1.15; font-weight: 700; color: #fff; }
+  .texto { margin-top: 24px; font-size: 16px; line-height: 1.6; color: #c3d0dc; }
+  .separador { display: block; width: 56px; height: 3px; border-radius: 2px; background: var(--pri); margin: 32px 0; }
+  .beneficios { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
+  .beneficios li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: #e4ebf2; }
+  .beneficios :global(.ok) { color: var(--teal-light); }
+  .lema { font-size: 13px; color: #9fb3c8; }
+
+  .contenido { flex: 999 1 560px; min-width: 0; min-height: 100vh; padding: 40px 72px; display: flex; flex-direction: column; }
+  .encabezado, .pie { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .ayuda { font-size: 14px; font-weight: 600; }
+  .centro { margin: auto 0; padding: 40px 0; width: 100%; max-width: 836px; }
+  .pie { font-size: 13px; color: var(--muted); }
+</style>

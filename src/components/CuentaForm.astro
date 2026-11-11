@@ -1,0 +1,113 @@
+---
+// Formulario de cuenta del admin. Vacío = crear; con "cuenta" = editar.
+import Avatar from './ui/Avatar.astro';
+import Chip from './ui/Chip.astro';
+import Icon from './ui/Icon.astro';
+import { OFICIOS, ZONAS, profesionista } from '../lib/datos';
+import { ESTADOS_CUENTA } from '../lib/estados';
+import { fecha } from '../lib/formato';
+import type { Perfil, Rol } from '../lib/tipos';
+
+interface Props {
+  cuenta?: Perfil;
+}
+const { cuenta } = Astro.props;
+const pro = cuenta?.rol === 'profesionista' ? profesionista(cuenta.id) : undefined;
+const rol: Rol = cuenta?.rol ?? 'cliente';
+const [nombres, ...apellidos] = (cuenta?.nombre ?? '').split(' ');
+const ROLES: [Rol, string][] = [['cliente', 'Cliente'], ['profesionista', 'Profesionista'], ['admin', 'Administrador']];
+---
+<div class="layout">
+  <form id="form-cuenta" method="post" action="/api/admin/cuentas" class="stack gap-20">
+    <input type="hidden" name="accion" value={cuenta ? 'editar' : 'crear'} />
+    {cuenta && <input type="hidden" name="id" value={cuenta.id} />}
+
+    <section class="card card-pad stack gap-20">
+      <h2 class="h2">Datos de la cuenta</h2>
+      <fieldset class="seg">
+        <legend class="label">Tipo de cuenta</legend>
+        <div class="row gap-8 wrap">
+          {ROLES.map(([valor, texto]) => (
+            <label class="opcion"><input type="radio" name="rol" value={valor} checked={valor === rol} />{texto}</label>
+          ))}
+        </div>
+      </fieldset>
+      <div class="grid-2">
+        <div class="field"><label class="label" for="nombres">Nombre(s)</label><input class="input" id="nombres" name="nombres" value={nombres} required /></div>
+        <div class="field"><label class="label" for="apellidos">Apellidos</label><input class="input" id="apellidos" name="apellidos" value={apellidos.join(' ')} required /></div>
+        <div class="field"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" value={cuenta?.correo} required /></div>
+        <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" value={cuenta?.telefono} /></div>
+        <div class="field span-2"><label class="label" for="zona">Alcaldía o colonia</label><select class="input" id="zona" name="zona">{ZONAS.map((z) => <option selected={z === cuenta?.zona}>{z}</option>)}</select></div>
+      </div>
+    </section>
+
+    <section class="card card-pad stack gap-16 solo-pro">
+      <div class="row between"><h2 class="h2">Datos profesionales</h2><span class="tiny muted">Solo para profesionistas</span></div>
+      <div class="grid-2">
+        <div class="field"><label class="label" for="oficio">Oficio</label><select class="input" id="oficio" name="oficio">{OFICIOS.map((o) => <option selected={o === pro?.oficio}>{o}</option>)}</select></div>
+        <div class="field"><label class="label" for="experiencia">Años de experiencia</label><input class="input" id="experiencia" name="experiencia" type="number" min="0" value={pro?.experiencia} /></div>
+        <div class="field span-2"><label class="label" for="descripcion">Descripción del perfil</label><textarea class="input" id="descripcion" name="descripcion" rows="3">{pro?.descripcion}</textarea></div>
+      </div>
+    </section>
+
+    <section class="card card-pad stack gap-16">
+      <h2 class="h2">Estado y acceso</h2>
+      <div class="field" style="max-width: 320px">
+        <label class="label" for="estado">Estado de la cuenta</label>
+        <select class="input" id="estado" name="estado">
+          {Object.entries(ESTADOS_CUENTA).map(([k, v]) => <option value={k} selected={k === (cuenta?.estado ?? 'activa')}>{v.etiqueta}</option>)}
+        </select>
+      </div>
+      <span class="hint">Suspendida: no puede iniciar sesión ni aparecer en búsquedas, pero conserva su historial.</span>
+      <div class="grid-2">
+        <div class="field"><label class="label" for="pass1">{cuenta ? 'Nueva contraseña' : 'Contraseña'}</label><input class="input" id="pass1" name="contrasena" type="password" minlength="8" required={!cuenta} placeholder={cuenta ? 'Déjala vacía para no cambiarla' : ''} autocomplete="new-password" /></div>
+        <div class="field"><label class="label" for="pass2">Confirmar contraseña</label><input class="input" id="pass2" name="confirmar" type="password" minlength="8" required={!cuenta} autocomplete="new-password" /></div>
+      </div>
+      <span class="hint">Úsalo cuando alguien pida restablecer su contraseña por soporte. Compártela por un medio privado y pídele que la cambie al entrar.</span>
+    </section>
+
+    <div class="row gap-12" style="justify-content: flex-end">
+      <a href="/admin/cuentas" class="btn btn-secondary btn-lg">Cancelar</a>
+      <button type="submit" class="btn btn-primary btn-lg">{cuenta ? 'Guardar cambios' : 'Crear cuenta'}</button>
+    </div>
+  </form>
+
+  {cuenta && (
+    <div class="stack gap-20">
+      <section class="card card-pad stack gap-16">
+        <Avatar nombre={cuenta.nombre} size={64} src={pro?.foto} />
+        <div class="stack gap-4"><span class="strong" style="font-size: 18px">{cuenta.nombre}</span><span class="small muted">Miembro desde el {fecha(cuenta.alta)}</span></div>
+        <div class="row gap-8"><Chip tono="teal">{ROLES.find(([r]) => r === cuenta.rol)?.[1]}</Chip><Chip cuenta={cuenta.estado} /></div>
+        {pro && pro.estado === 'aprobada' && (
+          <>
+            <hr class="divider" />
+            <div class="grid-3" style="gap: 12px">
+              <span class="stack"><b class="num">{pro.servicios}</b><span class="tiny muted">Servicios</span></span>
+              <span class="stack"><b class="num">{pro.calificacion} <span class="stars">★</span></b><span class="tiny muted">Calificación</span></span>
+              <span class="stack"><b class="num">{pro.confianza}</b><span class="tiny muted">Confianza</span></span>
+            </div>
+          </>
+        )}
+        {pro && <a href={`/admin/validaciones?id=${pro.id}`} class="small strong">Ver documentos de validación</a>}
+      </section>
+      <section class="card card-pad stack gap-12 peligro">
+        <h2 class="h2" style="color: var(--danger); font-size: 16px">Borrar cuenta</h2>
+        <p class="small muted">Elimina su perfil, documentos y direcciones. No se puede deshacer.</p>
+        <a href={`/admin/cuentas?borrar=${cuenta.id}`} class="btn btn-danger" style="align-self: flex-start"><Icon name="trash" size={16} />Borrar cuenta</a>
+      </section>
+    </div>
+  )}
+</div>
+
+<style>
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+  .seg { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .seg legend { margin-bottom: 8px; padding: 0; }
+  .opcion { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--line-2); border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .opcion:has(input:checked) { border-color: var(--pri); background: var(--pri-soft); color: var(--pri-ink); }
+  .opcion input { margin: 0; accent-color: var(--pri); }
+  /* Los datos profesionales solo se muestran si el tipo elegido es "Profesionista" */
+  .layout:has(input[name='rol'][value='profesionista']:not(:checked)) .solo-pro { display: none; }
+  .num { font-size: 20px; color: var(--ink); }
+  .peligro { border-color: var(--danger-line); }
+</style>

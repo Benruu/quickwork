@@ -1,0 +1,48 @@
+---
+// Cliente · Pago confirmado (regreso de Stripe Checkout)
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import Icon from '../../../components/ui/Icon.astro';
+import InfoBox from '../../../components/ui/InfoBox.astro';
+import { usaStripe } from '../../../lib/config';
+import { solicitud, totalDe } from '../../../lib/datos';
+import { dinero } from '../../../lib/formato';
+import { stripe } from '../../../lib/stripe';
+
+const q = Astro.url.searchParams;
+let folio = q.get('folio') ?? '';
+let monto = 0;
+let pagado = false;
+
+const sessionId = q.get('session_id');
+if (sessionId && usaStripe) {
+  // Se consulta a Stripe para mostrar el resultado real. Quien cambia la fase es el webhook.
+  const s = await stripe().checkout.sessions.retrieve(sessionId);
+  folio = s.metadata?.folio ?? '';
+  monto = (s.amount_total ?? 0) / 100;
+  pagado = s.payment_status === 'paid';
+} else if (q.get('demo')) {
+  const s = solicitud(folio);
+  monto = s ? totalDe(s) : 0;
+  pagado = true;
+}
+---
+<PanelLayout rol="cliente" activo="solicitudes" ruta="Pago" titulo="Pago confirmado">
+  <section class="card resultado">
+    <span class:list={['icono', { ok: pagado }]}><Icon name={pagado ? 'circle-check' : 'clock'} size={32} /></span>
+    <h1 class="h1">{pagado ? '¡Pago confirmado!' : 'Estamos confirmando tu pago'}</h1>
+    <p class="sub">
+      {pagado ? `Pagaste ${dinero(monto)} MXN por el servicio ${folio}. Tu visita quedó confirmada.` : 'Esto puede tardar unos segundos. Revisa tus solicitudes en un momento.'}
+    </p>
+    {q.get('demo') && <InfoBox titulo="Pago simulado">El sitio no tiene llave de Stripe, así que no se hizo ningún cargo. Agrega STRIPE_SECRET_KEY (de prueba) en el .env para usar Stripe Checkout.</InfoBox>}
+    <div class="row gap-12 wrap" style="justify-content: center">
+      <a href="/cliente/seguimiento" class="btn btn-primary btn-lg">Ver seguimiento</a>
+      <a href="/cliente" class="btn btn-secondary btn-lg">Ir al inicio</a>
+    </div>
+  </section>
+</PanelLayout>
+
+<style>
+  .resultado { max-width: 640px; margin: 40px auto; padding: 48px 40px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+  .icono { width: 72px; height: 72px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #fcf3e1; color: #8a5a00; }
+  .icono.ok { background: #e6f5ed; color: #22694a; }
+</style>

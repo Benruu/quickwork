@@ -1,0 +1,28 @@
+---
+// Tarjeta lateral con el resumen del servicio (panel del profesionista).
+import Chip from './ui/Chip.astro';
+import Icon from './ui/Icon.astro';
+import { nombre } from '../lib/datos';
+import { fechaHora } from '../lib/formato';
+import type { Solicitud } from '../lib/tipos';
+interface Props {
+  s: Solicitud;
+  etiqueta: string;
+  tono?: string;
+  cita?: boolean; // mostrar la descripción del cliente
+}
+const { s, etiqueta, tono = 'teal', cita = false } = Astro.props;
+---
+<section class="card card-pad stack gap-16">
+  <div class="row between"><span class="tiny muted">SERVICIO {s.folio}</span><Chip tono={tono}>{etiqueta}</Chip></div>
+  <h2 class="titulo">{s.titulo}</h2>
+  <span class="strong">{nombre(s.clienteId)}</span>
+  <span class="dato small"><Icon name="map-pin" />{s.direccion}</span>
+  <span class="dato small"><Icon name="calendar" />{fechaHora(s.fecha)}</span>
+  {cita && (<><hr class="divider" /><p class="small muted">"{s.descripcion}"</p></>)}
+  <slot />
+</section>
+
+<style>
+  .titulo { font-size: 20px; font-weight: 700; }
+</style>

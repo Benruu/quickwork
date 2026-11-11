@@ -1,0 +1,72 @@
+---
+// Registro de profesionista: datos + INE + certificados. Queda "pendiente" hasta que un admin lo apruebe.
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import PasswordField from '../../components/ui/PasswordField.astro';
+import Icon from '../../components/ui/Icon.astro';
+import SubirFotos from '../../components/react/SubirFotos';
+import { OFICIOS, ZONAS } from '../../lib/datos';
+
+const error = Astro.url.searchParams.get('error');
+---
+<AuthLayout
+  titulo="Registro profesional"
+  ruta="Acceso / Registro profesional"
+  etiqueta="PARA PROFESIONISTAS"
+  promesa="Comienza con un perfil de confianza."
+  texto="Cuéntanos sobre tu experiencia y dónde trabajas. Revisamos cada perfil para crear conexiones más seguras."
+  beneficios={['Recibe solicitudes en tu zona', 'Cotiza y organiza tus servicios', 'Haz crecer tu reputación']}
+  lema="Tu oficio. Más oportunidades."
+>
+  <form method="post" action="/api/auth/registro-profesionista" enctype="multipart/form-data" class="stack gap-20">
+    <div class="stack gap-8">
+      <h1 class="h1" style="font-size: 34px">Regístrate como profesionista</h1>
+      <p class="muted small">Completa tus datos y adjunta tus documentos. Todos los campos son obligatorios.</p>
+    </div>
+
+    {error && (
+      <div class="alert-error" role="alert"><Icon name="alert-circle" size={18} />
+        <div class="stack gap-4">
+          <span>{error === 'documentos' ? 'Faltan documentos.' : error === 'existe' ? 'Ya hay una cuenta con ese correo.' : 'Revisa los datos señalados.'}</span>
+          <span class="tiny">Adjunta una identificación legible y al menos un certificado o comprobante de tu oficio.</span>
+        </div>
+      </div>
+    )}
+
+    <section class="card card-pad stack gap-16">
+      <div class="grid-2">
+        <div class="field"><label class="label" for="nombre">Nombre completo</label><input class="input" id="nombre" name="nombre" autocomplete="name" required maxlength="80" /></div>
+        <div class="field"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" autocomplete="email" required /></div>
+        <div class="field">
+          <label class="label" for="telefono">Teléfono</label>
+          <input class="input" id="telefono" name="telefono" type="tel" pattern="[0-9 ]{10,14}" title="Ingresa un teléfono de 10 dígitos" placeholder="10 dígitos" required />
+        </div>
+        <PasswordField id="contrasena" label="Contraseña" autocomplete="new-password" minlength={8} />
+        <div class="field"><label class="label" for="oficio">Oficio o especialidad</label>
+          <select class="input" id="oficio" name="oficio" required>{OFICIOS.map((o) => <option>{o}</option>)}</select>
+        </div>
+        <div class="field"><label class="label" for="zona">Zona de trabajo</label>
+          <select class="input" id="zona" name="zona" required>{ZONAS.map((z) => <option>{z}</option>)}</select>
+        </div>
+      </div>
+      <hr class="divider" />
+      <span class="small" style="color: var(--ink)">Documentos para validación</span>
+      <div class="grid-2">
+        <div class="field">
+          <span class="label">Identificación oficial (INE)</span>
+          <SubirFotos client:visible name="ine" titulo="Cargar identificación" ayuda="PDF, JPG o PNG · Máximo 10 MB" aceptar="application/pdf,image/jpeg,image/png" multiple={false} />
+        </div>
+        <div class="field">
+          <span class="label">Comprobantes o certificados</span>
+          <SubirFotos client:visible name="certificados" titulo="Adjuntar comprobante o certificado" ayuda="PDF, JPG o PNG · Máximo 10 MB" aceptar="application/pdf,image/jpeg,image/png" />
+        </div>
+      </div>
+    </section>
+
+    <p class="tiny muted">Al enviar tu registro, aceptas los términos de uso y el aviso de privacidad. Tus documentos solo se usarán para validar tu perfil y solo los ve el equipo de administración.</p>
+
+    <div class="row between">
+      <a href="/login" class="small strong">Ya tengo una cuenta</a>
+      <button type="submit" class="btn btn-primary btn-lg"><Icon name="arrow-right" />Enviar registro</button>
+    </div>
+  </form>
+</AuthLayout>

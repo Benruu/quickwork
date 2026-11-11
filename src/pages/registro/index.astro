@@ -1,0 +1,53 @@
+---
+// Registro de cliente
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import PasswordField from '../../components/ui/PasswordField.astro';
+import Icon from '../../components/ui/Icon.astro';
+
+const error = Astro.url.searchParams.get('error');
+---
+<AuthLayout
+  titulo="Crear cuenta"
+  ruta="Acceso / Registro de usuario"
+  etiqueta="PARA TU HOGAR"
+  promesa="Encuentra ayuda de confianza."
+  texto="Conecta con profesionistas de tu zona y resuelve lo que tu hogar necesita, con precios claros y seguimiento en un solo lugar."
+  beneficios={['Elige a quien mejor se adapte a ti', 'Revisa y acepta tus cotizaciones', 'Sigue tu servicio y comparte tu opinión']}
+  lema="Tu hogar. En buenas manos."
+>
+  <form method="post" action="/api/auth/registro" class="stack gap-20">
+    <div class="stack gap-8">
+      <h1 class="h1" style="font-size: 34px">Crea tu cuenta de usuario</h1>
+      <p class="muted">Regístrate para buscar, solicitar y dar seguimiento a tus servicios.</p>
+    </div>
+
+    {error && (
+      <div class="alert-error" role="alert"><Icon name="alert-circle" size={18} />
+        <span>{error === 'existe' ? 'Ya hay una cuenta con ese correo. Inicia sesión.' : error === 'contrasena' ? 'Las contraseñas no coinciden o son muy cortas.' : 'No pudimos crear tu cuenta. Revisa tus datos.'}</span>
+      </div>
+    )}
+
+    <section class="card card-pad stack gap-16">
+      <h2 class="h2" style="font-size: 16px">Tus datos personales</h2>
+      <div class="field"><label class="label" for="nombre">Nombre completo</label><input class="input" id="nombre" name="nombre" autocomplete="name" required maxlength="80" /></div>
+      <div class="grid-2">
+        <div class="field"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" autocomplete="email" required /></div>
+        <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" autocomplete="tel" pattern="[0-9 ]{10,14}" placeholder="10 dígitos" required /></div>
+      </div>
+      <hr class="divider" />
+      <h2 class="h2" style="font-size: 16px">Protege tu cuenta</h2>
+      <div class="grid-2">
+        <PasswordField id="contrasena" label="Contraseña" autocomplete="new-password" minlength={8} />
+        <PasswordField id="confirmar" label="Confirmar contraseña" autocomplete="new-password" minlength={8} />
+      </div>
+      <span class="hint">Usa al menos 8 caracteres, una mayúscula y un número.</span>
+    </section>
+
+    <label class="check small"><input type="checkbox" name="terminos" required /> <span>Acepto los <a href="#" class="strong">términos de uso</a> y el <a href="#" class="strong">aviso de privacidad</a> de QuickWork.</span></label>
+
+    <div class="row between">
+      <a href="/login" class="small strong">Ya tengo una cuenta</a>
+      <button type="submit" class="btn btn-primary btn-lg" style="min-width: 176px">Crear mi cuenta</button>
+    </div>
+  </form>
+</AuthLayout>

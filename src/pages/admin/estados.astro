@@ -1,0 +1,55 @@
+---
+// Admin · Guía de estados (referencia para el equipo)
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import PageHeader from '../../components/ui/PageHeader.astro';
+import Chip from '../../components/ui/Chip.astro';
+import Icon from '../../components/ui/Icon.astro';
+import { CAMINO_NORMAL, ESTADOS } from '../../lib/estados';
+---
+<PanelLayout rol="admin" activo="" ruta="Guía de estados">
+  <PageHeader titulo="Estados de una solicitud" descripcion="Una sola lista para la base de datos y para los paneles del cliente, del profesionista y del administrador." />
+
+  <div class="stack gap-12">
+    <span class="eyebrow">Camino normal</span>
+    <div class="camino">
+      {CAMINO_NORMAL.map((e, i) => (
+        <>
+          {i > 0 && <Icon name="chevron-right" class="flecha" />}
+          <div class="card paso">
+            <Chip estado={e} class="chip-inicio" />
+            <span class="eyebrow tiny">La pone: {ESTADOS[e].quien}</span>
+            <span class="small">{ESTADOS[e].descripcion}</span>
+          </div>
+        </>
+      ))}
+    </div>
+  </div>
+
+  <div class="stack gap-12">
+    <span class="eyebrow">Cierres sin servicio</span>
+    <div class="grid-2">
+      {(['denegada', 'cancelada'] as const).map((e) => (
+        <div class="card card-pad row gap-16" style="align-items: flex-start"><Chip estado={e} /><span class="small">{ESTADOS[e].descripcion}</span></div>
+      ))}
+    </div>
+  </div>
+
+  <section class="card card-pad stack gap-12">
+    <h2 class="h2">Reglas</h2>
+    <ul class="reglas">
+      <li>El paso de «Por confirmar» a «Confirmado» lo hace el sistema cuando Stripe confirma el pago.</li>
+      <li>El administrador puede mover una solicitud a cualquier fase con un motivo. Todo cambio queda en el historial: quién, cuándo y de qué fase a cuál.</li>
+      <li>Borrar una solicitud elimina su cotización, fotos y calificación. Es para duplicados o pruebas; para lo demás se cancela.</li>
+      <li>Calificar no es una fase: cada servicio completado tiene una calificación como máximo.</li>
+      <li>Índice de confiabilidad (0 a 100) = 70 % calificación (estrellas ÷ 5 × 100) + 30 % servicios completados sin cancelar.</li>
+    </ul>
+  </section>
+</PanelLayout>
+
+<style>
+  .camino { display: flex; align-items: stretch; gap: 6px; }
+  .camino :global(.flecha) { align-self: center; color: #9fb3c8; }
+  .paso { flex: 1; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  :global(.chip-inicio) { align-self: flex-start; }
+  .reglas { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; color: var(--text); font-size: 14px; }
+</style>
