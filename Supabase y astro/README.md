@@ -10,19 +10,25 @@ Tiene tres tipos de cuenta: **cliente**, **profesionista** y **administrador**.
 
 ---
 
-## 1. Correrlo en tu computadora (modo demo)
+## 1. Correrlo en tu computadora
 
 Necesitas Node 22.23 o más reciente.
 
 ```bash
 npm install
-cp .env.example .env     # déjalo vacío para el modo demo
 npm run dev              # abre http://localhost:4321
 ```
 
-Sin llaves en el `.env`, el sitio corre en **modo demo**: usa los datos de ejemplo de la maqueta
-y en `/login` aparecen botones para entrar como cliente, profesionista o administrador.
-Los botones de acción (aceptar, cotizar, pagar…) responden con un aviso, pero no guardan nada.
+El archivo `.env` ya trae la URL y la llave pública (publishable) del proyecto de Supabase.
+En `/login` aparecen botones para entrar con las **cuentas de prueba** (contraseña `QuickWork2026`):
+
+| Rol | Correo |
+|---|---|
+| Cliente | mariana.lopez@correo.mx |
+| Profesionista | alejandro.ramirez@correo.mx |
+| Administrador | andrea.ortiz@quickwork.mx |
+
+Para ocultar esos botones en producción: `PUBLIC_CUENTAS_PRUEBA=no` en el `.env`.
 
 Otros comandos:
 
@@ -89,31 +95,26 @@ Se calcula en la vista `v_profesionistas`.
 
 ---
 
-## 4. Conectar Supabase
+## 4. Base de datos (Supabase)
 
-1. Crea un proyecto en supabase.com.
-2. En **SQL Editor**, pega y corre `supabase/schema.sql`. Crea las tablas, funciones, permisos (RLS) y los buckets de Storage.
-3. En **Project Settings → API** copia la URL, la llave `anon` y la `service_role` al `.env`.
-4. Para pruebas, en **Authentication → Providers → Email** puedes desactivar "Confirm email".
-5. Regístrate en `/registro` y conviértete en admin desde el SQL Editor:
-   ```sql
-   update perfiles set rol = 'admin', estado = 'activa'
-   where id = (select id from auth.users where email = 'TU_CORREO');
-   ```
+El proyecto de Supabase ya está creado y cargado. Para montarlo desde cero en otro proyecto:
 
-Con Supabase configurado:
+1. En **SQL Editor** corre `supabase/schema.sql`: tablas, funciones, permisos (RLS en todas las tablas) y buckets de Storage.
+2. Corre `supabase/seed.sql`: cuentas y solicitudes de ejemplo (todas con contraseña `QuickWork2026`).
+3. En **Project Settings → API** copia la URL y la llave `anon`/`publishable` al `.env`.
 
-- **Ya funcionan con datos reales:** login, registro (cliente y profesionista con documentos), cerrar sesión,
-  y todas las acciones (`src/pages/api/*`): crear solicitud, cambiar fase, cotizar, pagar, evidencia, calificar,
-  guardar perfil, crear/editar/borrar cuentas, aprobar/rechazar profesionistas.
-- **Falta conectar las lecturas:** las páginas leen de `src/lib/datos.ts`, que hoy devuelve los datos de ejemplo.
-  Cada función trae comentada su consulta de Supabase (`// Supabase: ...`). Al reemplazarlas, las páginas no cambian.
+Cómo está armado:
+
+- **Registro sin correos de confirmación:** la función `registrar_usuario()` crea la cuenta en Supabase Auth con la contraseña cifrada (bcrypt).
+  No hace falta la llave `service_role` para nada, salvo el webhook de Stripe.
+- **Cuentas del admin:** `admin_crear_cuenta()`, `admin_borrar_cuenta()` y `admin_cambiar_contrasena()` revisan que quien llama sea admin.
+- **Lecturas:** `src/lib/datos.ts` (una función por consulta). Cada página hace `const d = datos(Astro.locals)`.
+- **Fechas:** se guardan en UTC y se muestran en hora de la Ciudad de México (`local()` en `src/lib/formato.ts`).
 
 Seguridad incluida en el esquema:
 
-- Nadie puede registrarse como admin: ese rol solo se asigna con `app_metadata` (llave de servicio) o desde el SQL Editor.
-- Un usuario no puede cambiarse su rol ni su estado (trigger `proteger_perfil`).
-- La INE y los certificados van en un bucket **privado**; solo los ven el dueño y los admins.
+- Nadie puede registrarse como admin ni cambiarse su rol o su estado (trigger `proteger_perfil`).
+- La INE y los certificados van en un bucket **privado**; solo los ven el dueño y los admins (URLs firmadas de 1 hora).
 - Cada quien ve solo sus solicitudes; un cliente no puede saltarse fases ni marcar pagos.
 
 ---
@@ -129,7 +130,10 @@ Seguridad incluida en el esquema:
    Copia el `whsec_...` que muestra a `STRIPE_WEBHOOK_SECRET`.
 4. Paga una cotización con la tarjeta de prueba **4242 4242 4242 4242**, cualquier fecha futura y cualquier CVC.
 
-Flujo: `/api/checkout` calcula el total en el servidor (subtotal + IVA 16 %) y crea la sesión de Stripe →
+**Sin llave de Stripe (como está ahora):** el pago es **simulado**. "Aceptar y pagar" llama a `pagar_simulado()`,
+que registra el pago y pasa la solicitud a **confirmado** sin cobrar nada (se controla con la tabla `ajustes`, clave `pago_simulado`).
+
+Con Stripe: `/api/checkout` calcula el total en el servidor (subtotal + IVA 16 %) y crea la sesión de Stripe →
 el cliente paga → Stripe llama a `/api/stripe/webhook` → se guarda el pago y la solicitud pasa a **confirmado**.
 
 > Es una demo de pasarela: el dinero llegaría a la cuenta de QuickWork, no al profesionista.
@@ -167,12 +171,6 @@ y `CalificacionForm` (estrellas y aspectos). Todo lo demás es HTML del servidor
 
 ---
 
-## 8. Lo que falta y lo que se probó
+## 8. Lo que falta
 
-**Falta:** conectar las lecturas de `datos.ts` a Supabase, pantalla para que el profesionista publique avances
-del servicio (la tabla `avances` ya existe), mostrar fotos reales de Storage con URLs firmadas,
-borrar los archivos de Storage cuando se borra una solicitud, versión móvil y envío de correos.
-
-**Probado:** `npm run build` y `npm run check` sin errores; todas las rutas en modo demo;
-el esquema SQL, la máquina de estados y las políticas RLS en PostgreSQL (PGlite) con usuarios simulados.
-**No probado:** contra un proyecto real de Supabase ni con llaves reales de Stripe.
+Versión móvil, envío de correos y Stripe Connect para pagar a cada profesionista.

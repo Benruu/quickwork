@@ -4,9 +4,10 @@ import AuthLayout from '../../layouts/AuthLayout.astro';
 import PasswordField from '../../components/ui/PasswordField.astro';
 import Icon from '../../components/ui/Icon.astro';
 import SubirFotos from '../../components/react/SubirFotos';
-import { OFICIOS, ZONAS } from '../../lib/datos';
+import { OFICIOS, ZONAS } from '../../lib/catalogos';
 
 const error = Astro.url.searchParams.get('error');
+const msg = Astro.url.searchParams.get('msg');
 ---
 <AuthLayout
   titulo="Registro profesional"
@@ -26,7 +27,7 @@ const error = Astro.url.searchParams.get('error');
     {error && (
       <div class="alert-error" role="alert"><Icon name="alert-circle" size={18} />
         <div class="stack gap-4">
-          <span>{error === 'documentos' ? 'Faltan documentos.' : error === 'existe' ? 'Ya hay una cuenta con ese correo.' : 'Revisa los datos señalados.'}</span>
+          <span>{error === 'documentos' ? 'Faltan documentos.' : error === 'existe' ? 'Ya hay una cuenta con ese correo.' : error === 'contrasena' ? 'Las contraseñas no coinciden o tienen menos de 8 caracteres.' : `Revisa tus datos. ${msg ?? ''}`}</span>
           <span class="tiny">Adjunta una identificación legible y al menos un certificado o comprobante de tu oficio.</span>
         </div>
       </div>
@@ -40,13 +41,20 @@ const error = Astro.url.searchParams.get('error');
           <label class="label" for="telefono">Teléfono</label>
           <input class="input" id="telefono" name="telefono" type="tel" pattern="[0-9 ]{10,14}" title="Ingresa un teléfono de 10 dígitos" placeholder="10 dígitos" required />
         </div>
+        <div class="field"><label class="label" for="experiencia">Años de experiencia</label>
+          <input class="input" id="experiencia" name="experiencia" type="number" min="0" max="60" value="1" required />
+        </div>
         <PasswordField id="contrasena" label="Contraseña" autocomplete="new-password" minlength={8} />
+        <PasswordField id="confirmar" label="Confirmar contraseña" autocomplete="new-password" minlength={8} />
         <div class="field"><label class="label" for="oficio">Oficio o especialidad</label>
           <select class="input" id="oficio" name="oficio" required>{OFICIOS.map((o) => <option>{o}</option>)}</select>
         </div>
         <div class="field"><label class="label" for="zona">Zona de trabajo</label>
           <select class="input" id="zona" name="zona" required>{ZONAS.map((z) => <option>{z}</option>)}</select>
         </div>
+      </div>
+      <div class="field"><label class="label" for="descripcion">Describe tu experiencia</label>
+        <textarea class="input" id="descripcion" name="descripcion" rows="3" maxlength="600" placeholder="Ej. Reparo fugas, instalo grifería y doy mantenimiento a tinacos." required></textarea>
       </div>
       <hr class="divider" />
       <span class="small" style="color: var(--ink)">Documentos para validación</span>

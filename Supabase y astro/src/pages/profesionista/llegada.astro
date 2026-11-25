@@ -6,13 +6,18 @@ import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
 import ServicioLateral from '../../components/ServicioLateral.astro';
-import { nombre, totalDe, visitaPorLlegar } from '../../lib/datos';
-import { dinero, fechaHora } from '../../lib/formato';
+import { datos, totalDe } from '../../lib/datos';
+import { dinero, esHoy, fechaHora, hora } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const s = visitaPorLlegar(usuario.id);
-const cliente = s ? nombre(s.clienteId).split(' ')[0] : '';
-const yaLlego = Astro.url.searchParams.get('aviso') === 'llegada';
+const d = datos(Astro.locals);
+const pedido = Astro.url.searchParams.get('folio');
+const visitas = await d.visitasPorLlegar(usuario.id);
+// Después de notificar, la solicitud ya está "en curso": se muestra la confirmación.
+const recien = Astro.url.searchParams.get('aviso') === 'llegada' && pedido ? await d.solicitud(pedido) : undefined;
+const s = recien?.estado === 'en_curso' ? recien : visitas.find((x) => x.folio === pedido) ?? visitas[0];
+const yaLlego = s?.estado === 'en_curso';
+const cliente = s ? s.clienteNombre.split(' ')[0] : '';
 const PASOS = [
   { texto: 'Cotización aceptada', icono: 'circle-check', estado: 'hecho' },
   { texto: yaLlego ? 'Llegada notificada' : 'Llegada pendiente', icono: 'map-pin', estado: yaLlego ? 'hecho' : 'actual' },
@@ -21,13 +26,18 @@ const PASOS = [
 ---
 <PanelLayout rol="profesionista" activo="llegada" ruta="Notificar llegada">
   <PageHeader titulo="Notifica tu llegada" descripcion="Confirma que ya estás en el domicilio para mantener informado al cliente.">
-    <Chip slot="accion" tono="teal">Visita de hoy</Chip>
+    {s && <Chip slot="accion" tono="teal">{esHoy(s.fecha) ? 'Visita de hoy' : 'Próxima visita'}</Chip>}
   </PageHeader>
 
   {!s ? (
     <InfoBox titulo="Sin visitas pendientes">Cuando un cliente pague tu cotización, aquí aparecerá la visita.</InfoBox>
   ) : (
     <>
+      {visitas.length > 1 && !yaLlego && (
+        <nav class="tabs" aria-label="Elegir visita">
+          {visitas.map((x) => <a href={`?folio=${x.folio}`} class:list={['tab', { on: x.folio === s.folio }]}>{x.folio} · {hora(x.fecha)} h</a>)}
+        </nav>
+      )}
       <ol class="card pasos" aria-label="Progreso del servicio">
         {PASOS.map((p) => <li class={p.estado}><Icon name={p.icono} size={18} />{p.texto}</li>)}
       </ol>
@@ -40,15 +50,16 @@ const PASOS = [
           <div class="direccion">
             <span class="eyebrow tiny">Dirección del servicio</span>
             <span class="strong" style="font-size: 15px">{s.direccion}</span>
-            <span class="tiny muted">Hoy, {fechaHora(s.fecha)}</span>
+            <span class="tiny muted">{esHoy(s.fecha) ? 'Hoy, ' : ''}{fechaHora(s.fecha)}</span>
+            {s.clienteTelefono && <span class="tiny muted">Teléfono de {cliente}: {s.clienteTelefono}</span>}
           </div>
           {yaLlego ? (
-            <a href="/profesionista/evidencia" class="btn btn-primary btn-lg btn-block"><Icon name="camera" />Registrar evidencia</a>
+            <a href={`/profesionista/evidencia?folio=${s.folio}`} class="btn btn-primary btn-lg btn-block"><Icon name="camera" />Registrar evidencia</a>
           ) : (
             <form method="post" action="/api/solicitudes/estado" style="width: 100%">
               <input type="hidden" name="folio" value={s.folio} />
               <input type="hidden" name="nuevo" value="en_curso" />
-              <input type="hidden" name="volver" value="/profesionista/llegada" />
+              <input type="hidden" name="volver" value={`/profesionista/llegada?folio=${s.folio}`} />
               <button type="submit" class="btn btn-primary btn-lg btn-block"><Icon name="map-pin" />Notificar mi llegada</button>
             </form>
           )}

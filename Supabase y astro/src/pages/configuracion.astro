@@ -1,0 +1,17 @@
+---
+// Se muestra cuando faltan las llaves de Supabase en el archivo .env.
+import Base from '../layouts/Base.astro';
+import { usaSupabase } from '../lib/config';
+if (usaSupabase) return Astro.redirect('/');
+---
+<Base titulo="Configuración pendiente">
+  <main style="max-width: 640px; margin: 80px auto; padding: 32px" class="card stack gap-16">
+    <h1 class="h1">Falta conectar la base de datos</h1>
+    <p>QuickWork necesita las llaves de Supabase para funcionar. En la carpeta del proyecto:</p>
+    <ol class="stack gap-8">
+      <li>Copia <code>.env.example</code> como <code>.env</code>.</li>
+      <li>Llena <code>PUBLIC_SUPABASE_URL</code> y <code>PUBLIC_SUPABASE_ANON_KEY</code> (Supabase → Project Settings → API).</li>
+      <li>Detén el servidor (Ctrl+C) y vuelve a correr <code>npm run dev</code>.</li>
+    </ol>
+  </main>
+</Base>

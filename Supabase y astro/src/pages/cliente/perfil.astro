@@ -1,20 +1,22 @@
 ---
-// Cliente · Mi perfil
+// Cliente · Mi perfil: datos personales, foto, direcciones, preferencias y contraseña.
 import PanelLayout from '../../layouts/PanelLayout.astro';
 import PageHeader from '../../components/ui/PageHeader.astro';
 import Avatar from '../../components/ui/Avatar.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
 import PasswordField from '../../components/ui/PasswordField.astro';
-import { perfil } from '../../lib/datos';
+import { ZONAS, datos } from '../../lib/datos';
 import { mesAnio } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const yo = perfil(usuario.id)!;
+const d = datos(Astro.locals);
+const [yo, direcciones] = await Promise.all([d.perfil(usuario.id), d.direcciones(usuario.id)]);
+if (!yo) return Astro.redirect('/login');
 const PREFERENCIAS = [
-  { clave: 'servicios', titulo: 'Actualizaciones de mis servicios', texto: 'Avisos de llegada, avance y finalización.', on: true },
-  { clave: 'cotizaciones', titulo: 'Cotizaciones y respuestas', texto: 'Recibe un correo cuando haya una nueva propuesta.', on: true },
-  { clave: 'promociones', titulo: 'Promociones y novedades', texto: 'Consejos y ofertas para el cuidado de tu hogar.', on: false },
+  { clave: 'servicios', titulo: 'Actualizaciones de mis servicios', texto: 'Avisos de llegada, avance y finalización.' },
+  { clave: 'cotizaciones', titulo: 'Cotizaciones y respuestas', texto: 'Aviso cuando haya una nueva propuesta.' },
+  { clave: 'promociones', titulo: 'Promociones y novedades', texto: 'Consejos y ofertas para el cuidado de tu hogar.' },
 ];
 ---
 <PanelLayout rol="cliente" activo="perfil" ruta="Mi perfil">
@@ -25,16 +27,17 @@ const PREFERENCIAS = [
   <div class="layout">
     <div class="stack gap-20">
       <section class="card card-pad resumen">
-        <Avatar nombre={yo.nombre} size={116} />
+        <Avatar nombre={yo.nombre} size={116} src={yo.foto} />
         <h2 class="nombre">{yo.nombre}</h2>
-        <span class="muted small">Cuenta de usuario · CDMX</span>
-        <Chip tono="verde">Correo verificado</Chip>
+        <span class="muted small">Cuenta de cliente · {yo.zona || 'Sin zona'}</span>
+        <Chip tono="verde">Cuenta activa</Chip>
         <hr class="divider" style="width: 100%" />
         <span class="small muted" style="align-self: flex-start">En QuickWork desde {mesAnio(yo.alta)}</span>
         <label class="btn btn-secondary btn-lg btn-block">
-          Cambiar foto
+          <Icon name="camera" size={16} />Elegir foto nueva
           <input type="file" accept="image/jpeg,image/png" form="form-perfil" name="foto" class="sr-only" />
         </label>
+        <span class="tiny muted">JPG o PNG, máximo 5 MB. Se guarda al dar clic en «Guardar cambios».</span>
       </section>
 
       <section class="card card-pad stack gap-16">
@@ -48,49 +51,80 @@ const PREFERENCIAS = [
             <button type="submit" class="btn btn-primary">Guardar contraseña</button>
           </form>
         </details>
-        <a href="#" class="small">Consultar privacidad y términos →</a>
       </section>
     </div>
 
-    <form id="form-perfil" method="post" action="/api/perfil" enctype="multipart/form-data" class="stack gap-20">
-      <section class="card card-pad stack gap-16">
-        <h2 class="h2">Datos personales</h2>
-        <div class="grid-2">
-          <div class="field"><label class="label" for="nombre">Nombre completo</label><input class="input" id="nombre" name="nombre" value={yo.nombre} required /></div>
-          <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" value={yo.telefono} pattern="[0-9 ]{10,14}" /></div>
-          <div class="field span-2"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" value={yo.correo} required /></div>
-        </div>
-      </section>
-
-      <section class="card card-pad stack gap-12">
-        <h2 class="h2">Dirección guardada</h2>
-        <div class="row between"><Chip tono="teal">Casa · Predeterminada</Chip><a href="#" class="small">Editar dirección</a></div>
-        <span class="dato"><Icon name="map-pin" />Av. Universidad 1420, Del Valle, CDMX</span>
-        <span class="tiny muted">Benito Juárez · C.P. 03100 · Ciudad de México</span>
-        <span class="small" style="color: var(--ink)">Indicaciones: departamento 302, timbre López.</span>
-        <a href="#" class="small">+ Agregar otra dirección</a>
-      </section>
-
-      <section class="card card-pad stack gap-16">
-        <h2 class="h2">Preferencias de notificaciones</h2>
-        {PREFERENCIAS.map((p, i) => (
-          <>
-            {i > 0 && <hr class="divider" />}
-            <div class="row between gap-16">
-              <div class="stack gap-4">
-                <span class="strong small">{p.titulo}</span>
-                <span class="tiny muted">{p.texto}</span>
-              </div>
-              <label class="switch">
-                <input type="checkbox" name={`pref_${p.clave}`} checked={p.on} />
-                <span></span>
-                <span class="sr-only">{p.titulo}</span>
-              </label>
+    <div class="stack gap-20">
+      <form id="form-perfil" method="post" action="/api/perfil" enctype="multipart/form-data" class="stack gap-20">
+        <section class="card card-pad stack gap-16">
+          <h2 class="h2">Datos personales</h2>
+          <div class="grid-2">
+            <div class="field"><label class="label" for="nombre">Nombre completo</label><input class="input" id="nombre" name="nombre" value={yo.nombre} required minlength="2" maxlength="80" /></div>
+            <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" value={yo.telefono} pattern="[0-9 ]{10,14}" title="10 dígitos" /></div>
+            <div class="field"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" type="email" value={yo.correo} readonly title="Para cambiar tu correo escribe a soporte" /></div>
+            <div class="field"><label class="label" for="zona">Zona</label>
+              <select class="input" id="zona" name="zona">{ZONAS.map((z) => <option selected={z === yo.zona}>{z}</option>)}</select>
             </div>
-          </>
+          </div>
+        </section>
+
+        <section class="card card-pad stack gap-16">
+          <h2 class="h2">Preferencias de notificaciones</h2>
+          {PREFERENCIAS.map((p, i) => (
+            <>
+              {i > 0 && <hr class="divider" />}
+              <div class="row between gap-16">
+                <div class="stack gap-4">
+                  <span class="strong small">{p.titulo}</span>
+                  <span class="tiny muted">{p.texto}</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" name={`pref_${p.clave}`} checked={Boolean(yo.preferencias[p.clave])} />
+                  <span></span>
+                  <span class="sr-only">{p.titulo}</span>
+                </label>
+              </div>
+            </>
+          ))}
+        </section>
+      </form>
+
+      <section class="card card-pad stack gap-16">
+        <h2 class="h2">Direcciones guardadas</h2>
+        {direcciones.length === 0 && <p class="small muted">Aún no guardas direcciones. Agrega una para llenar más rápido tus solicitudes.</p>}
+        {direcciones.map((dir) => (
+          <div class="direccion">
+            <div class="stack gap-4" style="flex: 1">
+              <div class="row gap-8"><Chip tono={dir.predeterminada ? 'teal' : 'gris'}>{dir.etiqueta}{dir.predeterminada && ' · Predeterminada'}</Chip></div>
+              <span class="dato"><Icon name="map-pin" />{dir.calle}{dir.colonia && `, ${dir.colonia}`}</span>
+              <span class="tiny muted">{[dir.alcaldia, dir.cp && `C.P. ${dir.cp}`].filter(Boolean).join(' · ')}</span>
+              {dir.indicaciones && <span class="small" style="color: var(--ink)">Indicaciones: {dir.indicaciones}</span>}
+            </div>
+            <div class="stack gap-8">
+              {!dir.predeterminada && (
+                <form method="post" action="/api/direcciones"><input type="hidden" name="accion" value="predeterminada" /><input type="hidden" name="id" value={dir.id} /><button class="btn btn-secondary btn-sm">Hacer predeterminada</button></form>
+              )}
+              <form method="post" action="/api/direcciones"><input type="hidden" name="accion" value="borrar" /><input type="hidden" name="id" value={dir.id} /><button class="btn btn-danger btn-sm">Borrar</button></form>
+            </div>
+          </div>
         ))}
+        <details class="agregar">
+          <summary class="small strong-link">+ Agregar dirección</summary>
+          <form method="post" action="/api/direcciones" class="stack gap-12" style="margin-top: 14px">
+            <input type="hidden" name="accion" value="agregar" />
+            <div class="grid-2">
+              <div class="field"><label class="label" for="etiqueta">Nombre</label><input class="input" id="etiqueta" name="etiqueta" placeholder="Casa, Oficina…" maxlength="30" /></div>
+              <div class="field"><label class="label" for="calle">Calle y número</label><input class="input" id="calle" name="calle" required maxlength="120" /></div>
+              <div class="field"><label class="label" for="colonia">Colonia</label><input class="input" id="colonia" name="colonia" maxlength="60" /></div>
+              <div class="field"><label class="label" for="alcaldia">Alcaldía o municipio</label><input class="input" id="alcaldia" name="alcaldia" maxlength="60" /></div>
+              <div class="field"><label class="label" for="cp">Código postal</label><input class="input" id="cp" name="cp" pattern="[0-9]{5}" title="5 dígitos" /></div>
+              <div class="field"><label class="label" for="indicaciones">Indicaciones</label><input class="input" id="indicaciones" name="indicaciones" maxlength="200" placeholder="Depto., timbre, referencias" /></div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="align-self: flex-start">Guardar dirección</button>
+          </form>
+        </details>
       </section>
-    </form>
+    </div>
   </div>
 </PanelLayout>
 
@@ -98,6 +132,8 @@ const PREFERENCIAS = [
   .layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start; }
   .resumen { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
   .nombre { font-size: 22px; font-weight: 700; margin-top: 8px; }
-  .cambiar summary { list-style: none; }
-  .cambiar summary::-webkit-details-marker { display: none; }
+  .cambiar summary, .agregar summary { list-style: none; cursor: pointer; }
+  .cambiar summary::-webkit-details-marker, .agregar summary::-webkit-details-marker { display: none; }
+  .agregar summary { color: var(--pri); font-weight: 600; }
+  .direccion { display: flex; gap: 16px; align-items: flex-start; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
 </style>

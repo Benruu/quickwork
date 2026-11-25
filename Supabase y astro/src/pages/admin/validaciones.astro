@@ -6,16 +6,23 @@ import Avatar from '../../components/ui/Avatar.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
-import { profesionista, profesionistasPendientes } from '../../lib/datos';
+import { datos } from '../../lib/datos';
 import { fecha, fechaCorta } from '../../lib/formato';
 
-const pendientes = profesionistasPendientes();
-const p = profesionista(Astro.url.searchParams.get('id') ?? '') ?? pendientes[0];
-// Documentos: con Supabase se listan de la tabla "documentos" y se abren con una URL firmada de Storage.
-const DOCUMENTOS = [
-  { icono: 'id-card', titulo: 'Identificación oficial (INE)', archivo: 'ine_frente.jpg · JPG · 1.2 MB', vista: 'Vista previa de la INE', boton: 'Ver completa' },
-  { icono: 'file-text', titulo: 'Certificado de oficio', archivo: `certificado_${p?.oficio.toLowerCase().replace('ñ', 'n')}.pdf · PDF · 640 KB`, vista: 'Documento PDF', boton: 'Abrir PDF' },
-];
+const d = datos(Astro.locals);
+const pendientes = await d.profesionistasPendientes();
+const pedido = Astro.url.searchParams.get('id');
+const p = (pedido ? await d.profesionista(pedido) : undefined) ?? pendientes[0];
+// Documentos: tabla "documentos" + URL firmada de Storage (bucket privado, la liga dura 1 hora).
+const docs = p ? await d.documentosDe(p.id) : [];
+const peso = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const DOCUMENTOS = docs.map((doc) => ({
+  icono: doc.tipo === 'ine' ? 'id-card' : 'file-text',
+  titulo: doc.tipo === 'ine' ? 'Identificación oficial (INE)' : 'Certificado de oficio',
+  archivo: `${doc.nombre} · ${doc.mime.includes('pdf') ? 'PDF' : doc.mime.includes('png') ? 'PNG' : 'JPG'} · ${peso(doc.tamano)}`,
+  url: doc.url,
+  imagen: doc.mime.startsWith('image/'),
+}));
 ---
 <PanelLayout rol="admin" activo="validaciones" ruta={p ? `Validaciones / ${p.nombre}` : 'Validaciones'} titulo="Revisión de profesionista">
   <PageHeader titulo="Revisión de profesionista" descripcion="Revisa sus datos y documentos. Solo los perfiles aprobados aparecen en las búsquedas y reciben solicitudes.">
@@ -51,13 +58,18 @@ const DOCUMENTOS = [
         <section class="card card-pad stack gap-16">
           <h2 class="h2">Documentos</h2>
           <div class="grid-2">
-            {DOCUMENTOS.map((d) => (
+            {DOCUMENTOS.length === 0 && <p class="small muted span-2">Este profesionista no tiene documentos cargados (cuenta creada por un administrador o datos de ejemplo).</p>}
+            {DOCUMENTOS.map((doc) => (
               <div class="doc">
-                <div class="foto" style="height: 150px; border-radius: 0" role="img" aria-label={d.vista}><Icon name={d.icono} size={32} />{d.vista}</div>
+                {doc.imagen && doc.url ? (
+                  <img src={doc.url} alt={doc.titulo} style="width: 100%; height: 150px; object-fit: cover; display: block" />
+                ) : (
+                  <div class="foto" style="height: 150px; border-radius: 0" role="img" aria-label={doc.titulo}><Icon name={doc.icono} size={32} />Documento PDF</div>
+                )}
                 <div class="stack gap-8" style="padding: 14px">
-                  <span class="strong small">{d.titulo}</span>
-                  <span class="tiny muted">{d.archivo}</span>
-                  <button type="button" class="btn btn-secondary btn-sm" style="align-self: flex-start"><Icon name="eye" size={16} />{d.boton}</button>
+                  <span class="strong small">{doc.titulo}</span>
+                  <span class="tiny muted">{doc.archivo}</span>
+                  {doc.url && <a href={doc.url} target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="align-self: flex-start"><Icon name="eye" size={16} />Abrir documento</a>}
                 </div>
               </div>
             ))}

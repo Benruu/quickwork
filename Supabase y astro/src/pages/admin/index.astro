@@ -6,24 +6,19 @@ import StatCard from '../../components/ui/StatCard.astro';
 import Avatar from '../../components/ui/Avatar.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
-import { HOY, conteoPorEstado, cuentas, nombre, profesionistasPendientes, solicitudes } from '../../lib/datos';
-import { fechaConDia, fechaCorta, hora } from '../../lib/formato';
+import { conteoPorEstado, datos } from '../../lib/datos';
+import { ahora, esHoy, fechaConDia, fechaCorta, hora } from '../../lib/formato';
 
-const todas = solicitudes();
+const d = datos(Astro.locals);
+const [todas, pendientes, cuentas, actividad] = await Promise.all([d.solicitudes(), d.profesionistasPendientes(), d.cuentas(), d.actividadReciente(5)]);
 const conteo = conteoPorEstado(todas);
 const enEspera = todas.filter((s) => s.estado === 'en_espera');
-const pendientes = profesionistasPendientes();
-const activas = cuentas().filter((c) => c.estado === 'activa' || c.estado === 'aprobada');
-const ACTIVIDAD = [
-  { estado: 'por_confirmar' as const, texto: 'Alejandro Ramírez envió la cotización de QW-2048.', cuando: 'Ayer, 18:40' },
-  { estado: 'confirmado' as const, texto: 'Luis Herrera pagó la cotización de QW-2041.', cuando: 'Hace 2 días' },
-  { estado: 'completado' as const, texto: 'Ricardo Santos subió la evidencia de QW-1982.', cuando: '22 sep' },
-  { estado: 'denegada' as const, texto: 'Se denegó QW-2045: solicitud duplicada.', cuando: '5 oct' },
-];
+const activas = cuentas.filter((c) => c.estado === 'activa' || c.estado === 'aprobada');
+const ACTIVIDAD = actividad.map((a) => ({ ...a, cuando: esHoy(a.fecha) ? `Hoy, ${hora(a.fecha)}` : `${fechaCorta(a.fecha)}, ${hora(a.fecha)}` }));
 ---
 <PanelLayout rol="admin" activo="inicio" ruta="Inicio">
   <PageHeader titulo="Resumen de la plataforma" descripcion="Lo que necesita tu atención hoy.">
-    <span slot="accion" class="chip chip-gris"><Icon name="calendar" size={14} />{fechaConDia(HOY)}</span>
+    <span slot="accion" class="chip chip-gris"><Icon name="calendar" size={14} />{fechaConDia(ahora())}</span>
   </PageHeader>
 
   <div class="grid-4">
@@ -43,11 +38,12 @@ const ACTIVIDAD = [
         <table class="table">
           <thead><tr><th>Folio</th><th>Servicio</th><th>Cliente → Profesionista</th><th class="num">Acciones</th></tr></thead>
           <tbody>
+            {enEspera.length === 0 && <tr><td colspan="4" class="muted">No hay solicitudes esperando revisión.</td></tr>}
             {enEspera.map((s) => (
               <tr>
                 <td class="strong nowrap"><a href={`/admin/solicitudes/${s.folio}`}>{s.folio}</a></td>
                 <td><span class="strong" style="font-weight: 500">{s.titulo}</span><br /><span class="tiny muted">{s.oficio} · {fechaCorta(s.creada)}, {hora(s.creada)}</span></td>
-                <td>{nombre(s.clienteId)} → {nombre(s.profesionistaId)}</td>
+                <td>{s.clienteNombre} → {s.profesionistaNombre}</td>
                 <td class="num">
                   <div class="row gap-8" style="justify-content: flex-end">
                     <form method="post" action="/api/solicitudes/estado"><input type="hidden" name="folio" value={s.folio} /><input type="hidden" name="nuevo" value="por_cotizar" /><input type="hidden" name="volver" value="/admin" /><button class="btn btn-primary btn-sm">Aceptar</button></form>
@@ -64,6 +60,7 @@ const ACTIVIDAD = [
     <div class="stack gap-20">
       <section class="card card-pad stack gap-16">
         <div class="row between"><h2 class="h2">Profesionistas por validar</h2><Chip tono="azul">{pendientes.length}</Chip></div>
+        {pendientes.length === 0 && <p class="small muted">No hay registros por revisar.</p>}
         {pendientes.map((p, i) => (
           <>
             {i > 0 && <hr class="divider" />}
@@ -77,10 +74,11 @@ const ACTIVIDAD = [
       </section>
       <section class="card card-pad stack gap-16">
         <h2 class="h2">Actividad reciente</h2>
+        {ACTIVIDAD.length === 0 && <p class="small muted">Sin movimientos todavía.</p>}
         {ACTIVIDAD.map((a) => (
           <div class="stack gap-6">
             <Chip estado={a.estado} class="chip-inicio" />
-            <span class="small">{a.texto} <span class="muted">· {a.cuando}</span></span>
+            <span class="small"><a href={`/admin/solicitudes/${a.folio}`}>{a.texto}</a> <span class="muted">· {a.cuando}</span></span>
           </div>
         ))}
       </section>

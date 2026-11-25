@@ -6,13 +6,20 @@ import Chip from '../../components/ui/Chip.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
 import ProfesionistaMini from '../../components/ProfesionistaMini.astro';
 import SubirFotos from '../../components/react/SubirFotos';
-import { perfil, profesionista } from '../../lib/datos';
+import { datos } from '../../lib/datos';
+import { ahora } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const pro = profesionista(Astro.url.searchParams.get('pro') ?? 'p1');
+const d = datos(Astro.locals);
+const idPro = Astro.url.searchParams.get('pro');
+const pro = idPro ? await d.profesionista(idPro) : undefined;
 if (!pro || pro.estado !== 'aprobada') return Astro.redirect('/cliente/buscar');
-const yo = perfil(usuario.id);
+const direcciones = await d.direcciones(usuario.id);
+const texto = (x: (typeof direcciones)[number]) => [x.calle, x.colonia, x.alcaldia].filter(Boolean).join(', ');
 const primerNombre = pro.nombre.split(' ')[0];
+// Fecha mínima: mañana (para que el profesionista alcance a cotizar).
+const manana = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+const hoy = ahora().slice(0, 10);
 ---
 <PanelLayout rol="cliente" activo="buscar" ruta="Solicitar servicio">
   <PageHeader titulo="Solicitar servicio" descripcion="Cuéntanos qué sucede y acuerda una visita con el profesionista elegido.">
@@ -35,16 +42,18 @@ const primerNombre = pro.nombre.split(' ')[0];
       </div>
       <div class="field">
         <label class="label" for="direccion">Dirección del servicio</label>
-        <input class="input" id="direccion" name="direccion" value={yo?.zona === 'Del Valle, CDMX' ? 'Av. Universidad 1420, Del Valle, CDMX' : ''} required />
+        <input class="input" id="direccion" name="direccion" list="mis-direcciones" value={direcciones[0] ? texto(direcciones[0]) : ''} placeholder="Calle, número, colonia" required maxlength="200" />
+        <datalist id="mis-direcciones">{direcciones.map((x) => <option value={texto(x)}>{x.etiqueta}</option>)}</datalist>
+        {direcciones.length > 0 && <span class="hint">Puedes elegir una de tus direcciones guardadas.</span>}
       </div>
       <div class="grid-2">
         <div class="field">
           <label class="label" for="fecha">Fecha de visita</label>
-          <input class="input" id="fecha" name="fecha" type="date" value="2026-10-08" required />
+          <input class="input" id="fecha" name="fecha" type="date" value={manana} min={hoy} required />
         </div>
         <div class="field">
           <label class="label" for="hora">Hora preferida</label>
-          <input class="input" id="hora" name="hora" type="time" value="16:00" required />
+          <input class="input" id="hora" name="hora" type="time" value="10:00" min="07:00" max="20:00" required />
         </div>
       </div>
       <div class="field">
@@ -64,7 +73,7 @@ const primerNombre = pro.nombre.split(' ')[0];
         <ProfesionistaMini p={pro} size={56} />
         <hr class="divider" />
         <p class="muted small">{pro.descripcion}</p>
-        <span class="small">{pro.servicios} servicios realizados · {pro.resenas} reseñas</span>
+        <span class="small">{pro.servicios} servicios realizados · {pro.resenas} reseñas · {pro.experiencia} años de experiencia</span>
       </section>
       <section class="card card-pad stack gap-16">
         <h2 class="h2">Así funciona</h2>

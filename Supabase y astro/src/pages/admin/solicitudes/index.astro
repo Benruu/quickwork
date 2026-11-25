@@ -5,7 +5,7 @@ import PageHeader from '../../../components/ui/PageHeader.astro';
 import Chip from '../../../components/ui/Chip.astro';
 import Icon from '../../../components/ui/Icon.astro';
 import InfoBox from '../../../components/ui/InfoBox.astro';
-import { OFICIOS, conteoPorEstado, nombre, solicitudes } from '../../../lib/datos';
+import { OFICIOS, conteoPorEstado, datos } from '../../../lib/datos';
 import { ESTADOS } from '../../../lib/estados';
 import { fechaCorta, hora } from '../../../lib/formato';
 import type { EstadoSolicitud } from '../../../lib/tipos';
@@ -16,12 +16,12 @@ const texto = (q.get('q') ?? '').trim().toLowerCase();
 const oficio = q.get('oficio') ?? '';
 const borrar = q.get('borrar');
 
-const todas = solicitudes();
+const todas = await datos(Astro.locals).solicitudes();
 const conteo = conteoPorEstado(todas);
 const lista = todas
   .filter((s) => f === 'todas' || s.estado === f)
   .filter((s) => !oficio || s.oficio === oficio)
-  .filter((s) => !texto || [s.folio, nombre(s.clienteId), nombre(s.profesionistaId), s.titulo].some((v) => v.toLowerCase().includes(texto)));
+  .filter((s) => !texto || [s.folio, s.clienteNombre, s.profesionistaNombre, s.titulo].some((v) => v.toLowerCase().includes(texto)));
 const aBorrar = borrar ? todas.find((s) => s.folio === borrar) : undefined;
 const tabs = [['todas', 'Todas'], ...Object.entries(ESTADOS).map(([k, v]) => [k, v.etiqueta])] as [EstadoSolicitud | 'todas', string][];
 ---
@@ -56,8 +56,8 @@ const tabs = [['todas', 'Todas'], ...Object.entries(ESTADOS).map(([k, v]) => [k,
             <tr>
               <td class="strong nowrap">{s.folio}</td>
               <td><span style="color: var(--ink); font-weight: 500">{s.titulo}</span><br /><span class="tiny muted">{s.oficio}</span></td>
-              <td>{nombre(s.clienteId)}</td>
-              <td>{nombre(s.profesionistaId)}</td>
+              <td>{s.clienteNombre}</td>
+              <td>{s.profesionistaNombre}</td>
               <td class="nowrap">{fechaCorta(s.fecha)} · {hora(s.fecha)}</td>
               <td><Chip estado={s.estado} /></td>
               <td class="num">

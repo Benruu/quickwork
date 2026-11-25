@@ -6,20 +6,22 @@ import PageHeader from '../../components/ui/PageHeader.astro';
 import Avatar from '../../components/ui/Avatar.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
-import { profesionista, resenasDe } from '../../lib/datos';
+import { datos } from '../../lib/datos';
 import { fecha, mesAnio } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const yo = profesionista(usuario.id)!;
-const resenas = resenasDe(usuario.id);
-const porCalificacion = Math.round((yo.calificacion / 5) * 100); // 98
-const completados = 92; // % de servicios completados sin cancelar (viene de la vista v_profesionistas)
-const indice = Math.round(0.7 * porCalificacion + 0.3 * completados);
+const d = datos(Astro.locals);
+const [yo, resenas] = await Promise.all([d.profesionista(usuario.id), d.resenasDe(usuario.id)]);
+if (!yo) return Astro.redirect('/login');
+// Mismos números que calcula la base de datos (función profesionistas_info()).
+const porCalificacion = Math.round((yo.calificacion / 5) * 100);
+const completados = yo.cumplimiento;
+const indice = yo.confianza;
 const nivel = indice >= 90 ? 'Nivel excelente' : indice >= 75 ? 'Nivel bueno' : 'En crecimiento';
 ---
 <PanelLayout rol="profesionista" activo="reputacion" ruta="Mi índice de confiabilidad">
   <PageHeader titulo="Tu reputación profesional" descripcion="Cada buen servicio fortalece la confianza de tus clientes.">
-    <Chip slot="accion" tono="gris">Actualizado hoy</Chip>
+    <Chip slot="accion" tono="gris">Se actualiza con cada servicio</Chip>
   </PageHeader>
 
   <div class="arriba">
@@ -27,13 +29,13 @@ const nivel = indice >= 90 ? 'Nivel excelente' : indice >= 75 ? 'Nivel bueno' : 
       <div class="row between"><span class="strong" style="color: #fff">Índice de confiabilidad</span><Icon name="shield-check" size={20} class="escudo" /></div>
       <span class="valor">{indice}<span class="de"> / 100</span></span>
       <Chip tono="verde" class="chip-inicio">{nivel}</Chip>
-      <p class="texto">Tu constancia y calidad de servicio te distinguen. Sigue trabajando con este compromiso.</p>
+      <p class="texto">{indice >= 90 ? 'Tu constancia y calidad de servicio te distinguen. Sigue trabajando con este compromiso.' : 'Completa tus servicios sin cancelar y pide a tus clientes que te califiquen para subir tu índice.'}</p>
     </section>
     <div class="stack gap-16">
       <div class="grid-2" style="gap: 16px">
         <section class="card card-pad stack gap-8">
           <span class="small muted">Promedio de estrellas</span>
-          <span class="row gap-12"><span class="num">{yo.calificacion.toFixed(1)}</span><span class="stars" style="font-size: 18px">★★★★★</span></span>
+          <span class="row gap-12"><span class="num">{yo.calificacion.toFixed(1)}</span><span class="stars" style="font-size: 18px">{'★'.repeat(Math.round(yo.calificacion))}<span style="color: #d3dbe3">{'★'.repeat(5 - Math.round(yo.calificacion))}</span></span></span>
           <span class="tiny muted">{yo.resenas} reseñas de clientes</span>
         </section>
         <section class="card card-pad stack gap-8">
@@ -60,14 +62,15 @@ const nivel = indice >= 90 ? 'Nivel excelente' : indice >= 75 ? 'Nivel bueno' : 
 
   <div class="row between">
     <h2 class="h2" style="font-size: 20px">Lo que dicen tus clientes</h2>
-    <span class="tiny muted">{resenas.length} reseñas recientes de {yo.resenas}</span>
+    <span class="tiny muted">{resenas.length} {resenas.length === 1 ? 'reseña' : 'reseñas'}</span>
   </div>
+  {resenas.length === 0 && <p class="muted">Aún no tienes reseñas. Cuando tus clientes califiquen un servicio aparecerán aquí.</p>}
   <div class="grid-3">
     {resenas.map((r) => (
       <article class="card resena">
         <div class="row gap-12"><Avatar nombre={r.autor} size={32} /><span class="stack"><span class="small" style="color: var(--ink)">{r.autor}</span><span class="tiny muted">{fecha(r.fecha)}</span></span></div>
         <span class="stars" aria-label={`${r.estrellas} de 5 estrellas`}>{'★'.repeat(r.estrellas)}</span>
-        <p class="small" style="color: var(--ink)">"{r.comentario}"</p>
+        {r.comentario && <p class="small" style="color: var(--ink)">"{r.comentario}"</p>}
         <span class="tiny muted" style="margin-top: auto">{r.servicio} · Servicio verificado</span>
       </article>
     ))}

@@ -1,15 +1,21 @@
-// POST /api/admin/solicitudes/borrar — el admin borra una solicitud (y en cascada su cotización, fotos y calificación).
+// POST /api/admin/solicitudes/borrar — el admin borra una solicitud (en cascada: cotización, historial, fotos, calificación).
 import type { APIRoute } from 'astro';
-import { usaSupabase } from '../../../../lib/config';
-import { supabaseServidor } from '../../../../lib/supabase';
+import { conAviso } from '../../../../lib/rutas';
 
-export const POST: APIRoute = async ({ request, cookies, redirect, locals }) => {
+export const POST: APIRoute = async ({ request, redirect, locals }) => {
   if (locals.usuario?.rol !== 'admin') return redirect('/login', 303);
   const folio = String((await request.formData()).get('folio'));
-  if (!usaSupabase) return redirect('/admin/solicitudes?aviso=borrada', 303);
+  const sb = locals.sb;
 
-  // Política RLS: solo admin puede borrar. Ojo: los archivos en Storage NO se borran solos;
-  // si hace falta, listarlos con storage.from('solicitudes').list(id) y quitarlos con .remove().
-  const { error } = await supabaseServidor(request, cookies).from('solicitudes').delete().eq('folio', folio);
-  return redirect(`/admin/solicitudes?aviso=${error ? 'error' : 'borrada'}`, 303);
+  // Borrar también los archivos de Storage (fotos del cliente y evidencias) para no dejar basura.
+  const { data: s } = await sb.from('solicitudes').select('id').eq('folio', folio).maybeSingle();
+  if (s) {
+    for (const bucket of ['solicitudes', 'evidencias']) {
+      const { data: archivos } = await sb.storage.from(bucket).list(s.id);
+      if (archivos?.length) await sb.storage.from(bucket).remove(archivos.map((a) => `${s.id}/${a.name}`));
+    }
+  }
+  // Política RLS: solo un admin puede borrar.
+  const { error, count } = await sb.from('solicitudes').delete({ count: 'exact' }).eq('folio', folio);
+  return redirect(conAviso('/admin/solicitudes', 'borrada', error ?? (count ? null : { message: 'No se encontró la solicitud' })), 303);
 };

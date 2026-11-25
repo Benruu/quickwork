@@ -7,7 +7,7 @@ import Avatar from '../../components/ui/Avatar.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
-import { nombre, solicitudesDeProfesionista } from '../../lib/datos';
+import { datos } from '../../lib/datos';
 import { fechaHora } from '../../lib/formato';
 import type { EstadoSolicitud } from '../../lib/tipos';
 
@@ -18,21 +18,29 @@ const GRUPOS: Record<string, EstadoSolicitud[]> = {
   aceptadas: ['por_confirmar', 'confirmado', 'en_curso'],
   historial: ['completado', 'denegada', 'cancelada'],
 };
-const conteo = Object.fromEntries(Object.entries(GRUPOS).map(([k, v]) => [k, solicitudesDeProfesionista(usuario.id, v).length]));
-const lista = solicitudesDeProfesionista(usuario.id, GRUPOS[f] ?? GRUPOS.nuevas).sort((a, b) => a.fecha.localeCompare(b.fecha));
+const todas = await datos(Astro.locals).solicitudesDeProfesionista(usuario.id);
+const conteo = Object.fromEntries(Object.entries(GRUPOS).map(([k, v]) => [k, todas.filter((s) => v.includes(s.estado)).length]));
+const lista = todas.filter((s) => (GRUPOS[f] ?? GRUPOS.nuevas).includes(s.estado));
+if (f === 'historial') lista.reverse(); // historial: más recientes primero
+// Qué botón mostrar según la fase.
+const ACCION: Partial<Record<string, { texto: string; href: (folio: string) => string }>> = {
+  por_confirmar: { texto: 'Editar cotización', href: (x) => `/profesionista/cotizar?folio=${x}` },
+  confirmado: { texto: 'Notificar llegada', href: (x) => `/profesionista/llegada?folio=${x}` },
+  en_curso: { texto: 'Avance y evidencia', href: (x) => `/profesionista/evidencia?folio=${x}` },
+};
 ---
 <PanelLayout rol="profesionista" activo="solicitudes" ruta="Solicitudes recibidas">
   <PageHeader titulo="Solicitudes recibidas" descripcion="Revisa cada servicio y decide cuáles puedes atender.">
-    <Chip slot="accion" tono="teal">{conteo.nuevas} solicitudes nuevas</Chip>
+    <Chip slot="accion" tono="teal">{conteo.nuevas} {conteo.nuevas === 1 ? 'solicitud nueva' : 'solicitudes nuevas'}</Chip>
   </PageHeader>
 
   <div class="row between">
     <nav class="tabs" aria-label="Filtrar solicitudes">
       <a href="?f=nuevas" class:list={['tab', { on: f === 'nuevas' }]}>Nuevas · {conteo.nuevas}</a>
       <a href="?f=aceptadas" class:list={['tab', { on: f === 'aceptadas' }]}>Aceptadas · {conteo.aceptadas}</a>
-      <a href="?f=historial" class:list={['tab', { on: f === 'historial' }]}>Historial</a>
+      <a href="?f=historial" class:list={['tab', { on: f === 'historial' }]}>Historial · {conteo.historial}</a>
     </nav>
-    <span class="tiny muted row gap-4">Más próximas primero <Icon name="arrow-down" size={12} /></span>
+    <span class="tiny muted row gap-4">{f === 'historial' ? 'Más recientes primero' : 'Más próximas primero'} <Icon name="arrow-down" size={12} /></span>
   </div>
 
   {lista.length === 0 ? (
@@ -43,8 +51,8 @@ const lista = solicitudesDeProfesionista(usuario.id, GRUPOS[f] ?? GRUPOS.nuevas)
         <article class="card tarjeta">
           <div class="row between"><span class="tiny muted">{s.folio}</span>{s.estado === 'por_cotizar' ? <Chip tono="teal">Nueva</Chip> : <Chip estado={s.estado} />}</div>
           <div class="row gap-12">
-            <Avatar nombre={nombre(s.clienteId)} size={36} />
-            <span class="stack"><span class="small" style="color: var(--ink)">{nombre(s.clienteId)}</span><span class="tiny muted">Cliente residencial</span></span>
+            <Avatar nombre={s.clienteNombre} size={36} />
+            <span class="stack"><span class="small" style="color: var(--ink)">{s.clienteNombre}</span><span class="tiny muted">Cliente</span></span>
           </div>
           <h2 class="titulo">{s.titulo}</h2>
           <p class="small muted descripcion">{s.descripcion}</p>
@@ -52,17 +60,29 @@ const lista = solicitudesDeProfesionista(usuario.id, GRUPOS[f] ?? GRUPOS.nuevas)
           <span class="dato tiny"><Icon name="map-pin" size={16} />{s.direccion}</span>
           <span class="dato tiny"><Icon name="calendar" size={16} />{fechaHora(s.fecha)}</span>
           {s.estado === 'por_cotizar' && (
-            <div class="acciones">
-              <a href={`/profesionista/cotizar?folio=${s.folio}`} class="btn btn-primary">Aceptar</a>
-              <form method="post" action="/api/solicitudes/estado">
+            <>
+              <div class="acciones">
+                <a href={`/profesionista/cotizar?folio=${s.folio}`} class="btn btn-primary">Aceptar y cotizar</a>
+                <details class="rechazar">
+                  <summary class="btn btn-secondary btn-block">Rechazar</summary>
+                </details>
+              </div>
+              <form method="post" action="/api/solicitudes/estado" class="motivo-form stack gap-8">
                 <input type="hidden" name="folio" value={s.folio} />
                 <input type="hidden" name="nuevo" value="denegada" />
-                <input type="hidden" name="motivo" value="El profesionista no puede atenderla" />
                 <input type="hidden" name="volver" value="/profesionista/solicitudes" />
-                <button type="submit" class="btn btn-secondary btn-block">Rechazar</button>
+                <label class="label tiny" for={`motivo-${s.folio}`}>Motivo del rechazo</label>
+                <select class="input" id={`motivo-${s.folio}`} name="motivo">
+                  <option>No tengo disponibilidad en esa fecha</option>
+                  <option>El trabajo no corresponde a mi oficio</option>
+                  <option>La dirección está fuera de mi zona</option>
+                </select>
+                <button type="submit" class="btn btn-danger btn-sm">Confirmar rechazo</button>
               </form>
-            </div>
+            </>
           )}
+          {ACCION[s.estado] && <a href={ACCION[s.estado]!.href(s.folio)} class="btn btn-secondary">{ACCION[s.estado]!.texto}</a>}
+          {(s.estado === 'denegada' || s.estado === 'cancelada') && s.motivo && <span class="tiny muted">Motivo: {s.motivo}</span>}
         </article>
       ))}
     </div>
@@ -76,4 +96,9 @@ const lista = solicitudesDeProfesionista(usuario.id, GRUPOS[f] ?? GRUPOS.nuevas)
   .titulo { font-size: 18px; font-weight: 700; min-height: 46px; }
   .descripcion { min-height: 42px; }
   .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rechazar summary { list-style: none; }
+  .rechazar summary::-webkit-details-marker { display: none; }
+  /* El formulario de rechazo aparece solo al abrir "Rechazar" */
+  .motivo-form { display: none; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .tarjeta:has(.rechazar[open]) .motivo-form { display: flex; }
 </style>

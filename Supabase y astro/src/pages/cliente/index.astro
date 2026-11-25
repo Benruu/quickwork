@@ -6,29 +6,31 @@ import StatCard from '../../components/ui/StatCard.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
 import ProfesionistaMini from '../../components/ProfesionistaMini.astro';
-import { HOY, ICONO_OFICIO, OFICIOS, nombre, profesionista, servicioActivoCliente, solicitudesDeCliente, totalDe } from '../../lib/datos';
-import { dinero, fecha, fechaConDia, fechaHora, hora } from '../../lib/formato';
+import { ICONO_OFICIO, OFICIOS, datos, totalDe } from '../../lib/datos';
+import { ahora, dinero, esHoy, fecha, fechaConDia, fechaCorta, fechaHora, hora } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const mias = solicitudesDeCliente(usuario.id);
+const d = datos(Astro.locals);
+const mias = await d.solicitudesDeCliente(usuario.id);
 const activas = mias.filter((s) => !['completado', 'denegada', 'cancelada'].includes(s.estado));
 const porRevisar = mias.filter((s) => s.estado === 'por_confirmar');
 const completadas = mias.filter((s) => s.estado === 'completado');
-const proximo = servicioActivoCliente(usuario.id);
-const pro = proximo ? profesionista(proximo.profesionistaId) : undefined;
-const recientes = activas.filter((s) => s.folio !== proximo?.folio).slice(0, 3);
+const proximo = await d.servicioActivoCliente(usuario.id);
+const pro = proximo ? await d.profesionista(proximo.profesionistaId) : undefined;
+// Más recientes primero.
+const recientes = mias.filter((s) => s.folio !== proximo?.folio).sort((a, b) => b.creada.localeCompare(a.creada)).slice(0, 4);
 const primerNombre = usuario.nombre.split(' ')[0];
 ---
 <PanelLayout rol="cliente" activo="inicio" ruta="Inicio">
   <PageHeader titulo={`¡Hola, ${primerNombre}!`} descripcion="Todo lo que necesitas para tu hogar, en un mismo lugar.">
-    <span slot="accion" class="muted small">{fechaConDia(HOY)}</span>
+    <span slot="accion" class="muted small">{fechaConDia(ahora())}</span>
   </PageHeader>
 
   <div class="grid-4">
-    <StatCard titulo="Solicitudes activas" valor={activas.length} icono="inbox" detalle={proximo ? 'Una visita programada' : 'Sin visitas programadas'} />
+    <StatCard titulo="Solicitudes activas" valor={activas.length} icono="inbox" detalle={proximo ? (proximo.estado === 'en_curso' ? 'Un servicio en curso' : 'Una visita programada') : 'Sin visitas programadas'} />
     <StatCard titulo="Cotizaciones por revisar" valor={porRevisar.length} icono="inbox" detalle="Elige la mejor opción" />
     <StatCard titulo="Servicios completados" valor={completadas.length} icono="inbox" detalle="Gracias por tu confianza" />
-    <StatCard titulo="Próxima visita" valor={proximo ? hora(proximo.fecha) : '—'} icono="inbox" detalle={proximo ? `Hoy · ${proximo.oficio}` : 'Sin visitas'} />
+    <StatCard titulo="Próxima visita" valor={proximo ? hora(proximo.fecha) : '—'} icono="inbox" detalle={proximo ? `${esHoy(proximo.fecha) ? 'Hoy' : fechaCorta(proximo.fecha)} · ${proximo.oficio}` : 'Sin visitas'} />
   </div>
 
   <div class="dos">
@@ -37,7 +39,7 @@ const primerNombre = usuario.nombre.split(' ')[0];
         <h2 class="h2">Tu próximo servicio</h2>
         <div class="row between">
           <span class="eyebrow">Servicio {proximo.folio}</span>
-          <Chip tono="teal">Visita programada</Chip>
+          {proximo.estado === 'en_curso' ? <Chip tono="marino">Servicio en curso</Chip> : <Chip tono="teal">Visita programada</Chip>}
         </div>
         <h3 class="titulo-servicio">{proximo.titulo}</h3>
         <ProfesionistaMini p={pro} size={48} />
@@ -61,8 +63,8 @@ const primerNombre = usuario.nombre.split(' ')[0];
   </div>
 
   <section class="card card-pad stack gap-16">
-    <h2 class="h2">Tus solicitudes recientes</h2>
-    {recientes.length === 0 && <p class="muted">Aún no tienes otras solicitudes.</p>}
+    <div class="row between"><h2 class="h2">Tus solicitudes recientes</h2><a href="/cliente/solicitudes" class="small">Ver todas →</a></div>
+    {recientes.length === 0 && <p class="muted">Aún no tienes otras solicitudes. Empieza buscando un profesionista.</p>}
     {recientes.map((s, i) => (
       <>
         {i > 0 && <hr class="divider" />}
@@ -70,10 +72,10 @@ const primerNombre = usuario.nombre.split(' ')[0];
           <Icon name={ICONO_OFICIO[s.oficio] ?? 'wrench'} size={22} class="icono-oficio" />
           <div class="stack gap-4" style="flex: 1">
             <span class="strong">{s.titulo}</span>
-            <span class="muted small">{s.folio} · {nombre(s.profesionistaId)} · {fecha(s.fecha)}</span>
+            <span class="muted small">{s.folio} · {s.profesionistaNombre} · {fecha(s.fecha)}</span>
           </div>
           <Chip estado={s.estado} />
-          <a href="/cliente/solicitudes" class="small nowrap">{s.estado === 'por_confirmar' ? 'Revisar' : 'Ver detalle'} →</a>
+          <a href={s.estado === 'completado' ? `/cliente/historial?folio=${s.folio}` : ['confirmado', 'en_curso'].includes(s.estado) ? '/cliente/seguimiento' : `/cliente/solicitudes?folio=${s.folio}`} class="small nowrap">{s.estado === 'por_confirmar' ? 'Revisar' : 'Ver detalle'} →</a>
         </div>
       </>
     ))}

@@ -6,7 +6,7 @@ import Avatar from '../../../components/ui/Avatar.astro';
 import Chip from '../../../components/ui/Chip.astro';
 import Icon from '../../../components/ui/Icon.astro';
 import InfoBox from '../../../components/ui/InfoBox.astro';
-import { cuentas, profesionista, solicitudes } from '../../../lib/datos';
+import { datos } from '../../../lib/datos';
 import { ESTADOS_CUENTA } from '../../../lib/estados';
 import { fecha } from '../../../lib/formato';
 import type { Rol } from '../../../lib/tipos';
@@ -18,7 +18,8 @@ const texto = (q.get('q') ?? '').trim().toLowerCase();
 const estado = q.get('estado') ?? '';
 const borrar = q.get('borrar');
 
-const todas = cuentas();
+const d = datos(Astro.locals);
+const todas = await d.cuentas();
 const lista = todas
   .filter((c) => tipo === 'todas' || c.rol === tipo)
   .filter((c) => !estado || c.estado === estado)
@@ -26,7 +27,7 @@ const lista = todas
 const n = (r: Rol) => todas.filter((c) => c.rol === r).length;
 const ROL: Record<Rol, string> = { cliente: 'Cliente', profesionista: 'Profesionista', admin: 'Administrador' };
 const aBorrar = borrar ? todas.find((c) => c.id === borrar) : undefined;
-const susSolicitudes = aBorrar ? solicitudes().filter((s) => s.clienteId === aBorrar.id || s.profesionistaId === aBorrar.id) : [];
+const susSolicitudes = aBorrar ? (await d.solicitudes()).filter((s) => s.clienteId === aBorrar.id || s.profesionistaId === aBorrar.id) : [];
 const tabs: [Rol | 'todas', string, number][] = [['todas', 'Todas', todas.length], ['cliente', 'Clientes', n('cliente')], ['profesionista', 'Profesionistas', n('profesionista')], ['admin', 'Administradores', n('admin')]];
 ---
 <PanelLayout rol="admin" activo="cuentas" ruta="Cuentas">
@@ -55,11 +56,12 @@ const tabs: [Rol | 'todas', string, number][] = [['todas', 'Todas', todas.length
       <table class="table">
         <thead><tr><th>Nombre</th><th>Tipo</th><th>Oficio o zona</th><th>Estado</th><th>Alta</th><th class="num">Acciones</th></tr></thead>
         <tbody>
+          {lista.length === 0 && <tr><td colspan="6" class="muted">No hay cuentas con esos filtros.</td></tr>}
           {lista.map((c) => (
             <tr>
-              <td><div class="row gap-12"><Avatar nombre={c.nombre} size={38} src={c.rol === 'profesionista' ? profesionista(c.id)?.foto : undefined} /><span class="stack"><span class="strong">{c.nombre}</span><span class="tiny muted">{c.correo}</span></span></div></td>
+              <td><div class="row gap-12"><Avatar nombre={c.nombre} size={38} /><span class="stack"><span class="strong">{c.nombre}</span><span class="tiny muted">{c.correo}</span></span></div></td>
               <td>{ROL[c.rol]}</td>
-              <td>{c.rol === 'profesionista' ? profesionista(c.id)?.oficio : c.rol === 'admin' ? '—' : c.zona}</td>
+              <td>{c.rol === 'profesionista' ? `${c.oficio ?? ''} · ${c.zona}` : c.rol === 'admin' ? '—' : c.zona}</td>
               <td><Chip cuenta={c.estado} /></td>
               <td class="nowrap">{fecha(c.alta)}</td>
               <td class="num">

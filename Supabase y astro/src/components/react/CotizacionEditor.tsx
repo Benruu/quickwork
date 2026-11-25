@@ -13,13 +13,14 @@ interface Props {
   folio: string;
   nombreCliente: string;
   inicial?: { concepto: string; cantidad: number; precio: number }[];
+  notasIniciales?: string;
 }
 
 const pesos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 const IVA = 0.16;
 let siguienteId = 1;
 
-export default function CotizacionEditor({ folio, nombreCliente, inicial = [] }: Props) {
+export default function CotizacionEditor({ folio, nombreCliente, inicial = [], notasIniciales = '' }: Props) {
   const [filas, setFilas] = useState<Fila[]>(() =>
     (inicial.length ? inicial : [{ concepto: '', cantidad: 1, precio: 0 }]).map((f) => ({ ...f, id: siguienteId++ })),
   );
@@ -88,7 +89,7 @@ export default function CotizacionEditor({ folio, nombreCliente, inicial = [] }:
 
       <div className="field">
         <label className="label" htmlFor="notas">Notas para {nombreCliente}</label>
-        <textarea className="input" id="notas" name="notas" rows={3} maxLength={400} placeholder="Ej. Incluye reemplazo del sifón y prueba de hermeticidad." />
+        <textarea className="input" id="notas" name="notas" rows={3} maxLength={400} placeholder="Ej. Incluye reemplazo del sifón y prueba de hermeticidad." defaultValue={notasIniciales} />
       </div>
 
       <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!listo}>

@@ -1,7 +1,7 @@
 // POST /api/stripe/webhook — Stripe avisa aquí cuando un pago se completa.
 // Local: stripe listen --forward-to localhost:4321/api/stripe/webhook
 import type { APIRoute } from 'astro';
-import { STRIPE_WEBHOOK_SECRET, usaSupabase } from '../../../lib/config';
+import { STRIPE_WEBHOOK_SECRET } from '../../../lib/config';
 import { stripe } from '../../../lib/stripe';
 import { supabaseAdmin } from '../../../lib/supabase';
 
@@ -21,7 +21,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (evento.type === 'checkout.session.completed') {
     const sesion = evento.data.object;
     const folio = sesion.metadata?.folio;
-    if (folio && sesion.payment_status === 'paid' && usaSupabase) {
+    if (folio && sesion.payment_status === 'paid') {
       const db = supabaseAdmin();
       // Registrar el pago (stripe_session_id es único: si Stripe reintenta, no se duplica).
       await db.from('pagos').upsert(

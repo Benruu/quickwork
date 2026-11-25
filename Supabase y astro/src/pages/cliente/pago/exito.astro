@@ -4,7 +4,7 @@ import PanelLayout from '../../../layouts/PanelLayout.astro';
 import Icon from '../../../components/ui/Icon.astro';
 import InfoBox from '../../../components/ui/InfoBox.astro';
 import { usaStripe } from '../../../lib/config';
-import { solicitud, totalDe } from '../../../lib/datos';
+import { datos } from '../../../lib/datos';
 import { dinero } from '../../../lib/formato';
 import { stripe } from '../../../lib/stripe';
 
@@ -20,11 +20,13 @@ if (sessionId && usaStripe) {
   folio = s.metadata?.folio ?? '';
   monto = (s.amount_total ?? 0) / 100;
   pagado = s.payment_status === 'paid';
-} else if (q.get('demo')) {
-  const s = solicitud(folio);
-  monto = s ? totalDe(s) : 0;
-  pagado = true;
+} else if (folio) {
+  // Pago simulado: se lee el pago que registró la base de datos.
+  const pago = await datos(Astro.locals).pagoDe(folio);
+  monto = pago?.monto ?? 0;
+  pagado = Boolean(pago);
 }
+const simulado = !sessionId;
 ---
 <PanelLayout rol="cliente" activo="solicitudes" ruta="Pago" titulo="Pago confirmado">
   <section class="card resultado">
@@ -33,9 +35,9 @@ if (sessionId && usaStripe) {
     <p class="sub">
       {pagado ? `Pagaste ${dinero(monto)} MXN por el servicio ${folio}. Tu visita quedó confirmada.` : 'Esto puede tardar unos segundos. Revisa tus solicitudes en un momento.'}
     </p>
-    {q.get('demo') && <InfoBox titulo="Pago simulado">El sitio no tiene llave de Stripe, así que no se hizo ningún cargo. Agrega STRIPE_SECRET_KEY (de prueba) en el .env para usar Stripe Checkout.</InfoBox>}
+    {simulado && pagado && <InfoBox titulo="Pago simulado">No se hizo ningún cargo real. La solicitud ya quedó como «Confirmado» y el profesionista puede ver la visita.</InfoBox>}
     <div class="row gap-12 wrap" style="justify-content: center">
-      <a href="/cliente/seguimiento" class="btn btn-primary btn-lg">Ver seguimiento</a>
+      <a href={`/cliente/seguimiento?folio=${folio}`} class="btn btn-primary btn-lg">Ver seguimiento</a>
       <a href="/cliente" class="btn btn-secondary btn-lg">Ir al inicio</a>
     </div>
   </section>

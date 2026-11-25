@@ -4,9 +4,12 @@ import AuthLayout from '../../layouts/AuthLayout.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
-import { usaSupabase } from '../../lib/config';
 
-const nombre = Astro.locals.usuario?.nombre.split(' ')[0] ?? Astro.url.searchParams.get('nombre') ?? '';
+const q = Astro.url.searchParams;
+const nombre = q.get('nombre') ?? '';
+// estado: "pendiente" (en revisión) o "rechazada" (con el motivo que escribió el admin)
+const rechazada = q.get('estado') === 'rechazada';
+const motivo = q.get('motivo');
 const PASOS = [
   ['Validación de información', 'Revisaremos tus datos personales y los documentos enviados.'],
   ['Respuesta', 'Al iniciar sesión verás si tu perfil fue aprobado o si debes corregir algo.'],
@@ -25,10 +28,20 @@ const PASOS = [
   <section class="card tarjeta">
     <div class="row between">
       <span class="icono"><Icon name="clipboard-clock" size={26} /></span>
-      <Chip tono="ambar">Pendiente de aprobación</Chip>
+      {rechazada ? <Chip tono="rojo">Registro rechazado</Chip> : <Chip tono="ambar">Pendiente de aprobación</Chip>}
     </div>
-    <h1 class="titulo">Tu registro está en revisión. Un administrador validará tus datos y documentos</h1>
-    <p class="muted small">Recibimos tu solicitud{nombre && `, ${nombre}`}. Tu cuenta todavía no está aprobada.</p>
+    {rechazada ? (
+      <>
+        <h1 class="titulo">Tu registro no fue aprobado</h1>
+        <InfoBox titulo="Motivo">{motivo || 'Escríbenos a soporte para conocer el motivo.'}</InfoBox>
+        <p class="muted small">Corrige lo que se indica y escríbenos a soporte@quickwork.mx para que revisemos tu cuenta de nuevo.</p>
+      </>
+    ) : (
+      <>
+        <h1 class="titulo">Tu registro está en revisión. Un administrador validará tus datos y documentos</h1>
+        <p class="muted small">Recibimos tu solicitud{nombre && `, ${nombre}`}. Tu cuenta todavía no está aprobada.</p>
+      </>
+    )}
     <div class="stack gap-12">
       <span class="strong">¿Qué sigue?</span>
       <ol class="pasos">
@@ -37,17 +50,10 @@ const PASOS = [
         ))}
       </ol>
     </div>
-    {usaSupabase ? (
+    <div class="grid-2">
       <a href="/" class="btn btn-secondary btn-lg btn-block">Volver al inicio</a>
-    ) : (
-      <>
-        <InfoBox titulo="Acceso de demostración">"Ir a mi panel" simula que un administrador ya aprobó el registro. Solo permite explorar el ejemplo; no representa una aprobación real.</InfoBox>
-        <form method="post" action="/api/auth/demo">
-          <input type="hidden" name="rol" value="profesionista" />
-          <button type="submit" class="btn btn-primary btn-lg btn-block"><Icon name="arrow-right" />Ir a mi panel</button>
-        </form>
-      </>
-    )}
+      <a href="/login" class="btn btn-primary btn-lg btn-block">Ir a iniciar sesión</a>
+    </div>
   </section>
 </AuthLayout>
 

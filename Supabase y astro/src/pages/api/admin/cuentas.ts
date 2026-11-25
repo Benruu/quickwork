@@ -1,8 +1,7 @@
 // POST /api/admin/cuentas — el admin crea, edita o borra cuentas.
-// Usa la llave de servicio (auth.admin), por eso SIEMPRE se verifica antes que quien llama es admin.
+// Crear, borrar y cambiar contraseña usan funciones SQL que revisan que quien llama sea admin (es_admin()).
 import type { APIRoute } from 'astro';
-import { usaSupabase } from '../../../lib/config';
-import { supabaseAdmin } from '../../../lib/supabase';
+import { conAviso } from '../../../lib/rutas';
 
 export const POST: APIRoute = async ({ request, redirect, locals }) => {
   if (locals.usuario?.rol !== 'admin') return redirect('/login', 303);
@@ -10,43 +9,38 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   const accion = String(form.get('accion'));
   const id = String(form.get('id') ?? '');
   const contrasena = String(form.get('contrasena') ?? '');
-  if (contrasena && contrasena !== form.get('confirmar')) return redirect('/admin/cuentas?aviso=error', 303);
-  if (accion === 'borrar' && id === locals.usuario.id) return redirect('/admin/cuentas?aviso=error', 303);
+  const sb = locals.sb;
+  const formulario = accion === 'crear' ? '/admin/cuentas/nueva' : `/admin/cuentas/${id}`;
 
-  if (!usaSupabase) return redirect(`/admin/cuentas?aviso=${accion === 'borrar' ? 'borrada' : 'guardado'}`, 303);
+  if (contrasena && contrasena !== form.get('confirmar')) return redirect(conAviso(formulario, '', { message: 'Las contraseñas no coinciden' }), 303);
 
-  const db = supabaseAdmin();
-  const nombre = `${form.get('nombres') ?? ''} ${form.get('apellidos') ?? ''}`.trim();
-  const datos = {
-    rol: String(form.get('rol')),
-    nombre,
-    telefono: String(form.get('telefono') ?? ''),
-    zona: String(form.get('zona') ?? ''),
-    estado: String(form.get('estado') ?? 'activa'),
-  };
-  let error: unknown = null;
-
-  if (accion === 'crear') {
-    const r = await db.auth.admin.createUser({
-      email: String(form.get('correo')),
-      password: contrasena,
-      email_confirm: true,
-      // app_metadata solo lo puede poner la llave de servicio: así nadie se registra como admin por su cuenta.
-      app_metadata: { rol: datos.rol },
-      user_metadata: { rol: datos.rol, nombre, telefono: datos.telefono, zona: datos.zona, oficio: String(form.get('oficio') ?? '') },
-    });
-    error = r.error;
-    if (!error && r.data.user) await db.from('perfiles').update({ estado: datos.estado }).eq('id', r.data.user.id);
-  } else if (accion === 'editar') {
-    error = (await db.from('perfiles').update(datos).eq('id', id)).error;
-    if (!error && datos.rol === 'profesionista') {
-      await db.from('profesionistas').upsert({ id, oficio: String(form.get('oficio')), experiencia: Number(form.get('experiencia') || 0), descripcion: String(form.get('descripcion') ?? '') });
-    }
-    if (!error && contrasena) error = (await db.auth.admin.updateUserById(id, { password: contrasena })).error;
-  } else if (accion === 'borrar') {
-    // Borra el usuario de Auth; las tablas con ON DELETE CASCADE limpian lo demás.
-    error = (await db.auth.admin.deleteUser(id)).error;
+  if (accion === 'borrar') {
+    const { error } = await sb.rpc('admin_borrar_cuenta', { p_id: id });
+    return redirect(conAviso('/admin/cuentas', 'borrada', error), 303);
   }
 
-  return redirect(`/admin/cuentas?aviso=${error ? 'error' : accion === 'borrar' ? 'borrada' : 'guardado'}`, 303);
+  const nombre = `${form.get('nombres') ?? ''} ${form.get('apellidos') ?? ''}`.trim();
+  const rol = String(form.get('rol'));
+  const estado = String(form.get('estado') ?? 'activa');
+  const telefono = String(form.get('telefono') ?? '');
+  const zona = String(form.get('zona') ?? '');
+  const oficio = String(form.get('oficio') ?? '') || null;
+  const experiencia = Number(form.get('experiencia') || 0);
+  const descripcion = String(form.get('descripcion') ?? '');
+
+  if (accion === 'crear') {
+    const { error } = await sb.rpc('admin_crear_cuenta', {
+      p_email: String(form.get('correo') ?? ''), p_password: contrasena, p_nombre: nombre, p_telefono: telefono, p_zona: zona,
+      p_rol: rol, p_estado: estado, p_oficio: oficio, p_experiencia: experiencia, p_descripcion: descripcion,
+    });
+    return redirect(conAviso(error ? formulario : '/admin/cuentas', 'creada', error), 303);
+  }
+
+  // Editar: la política RLS "admin_actualiza_perfiles" permite este update solo a administradores.
+  let { error } = await sb.from('perfiles').update({ rol, nombre, telefono, zona, estado }).eq('id', id);
+  if (!error && rol === 'profesionista') {
+    ({ error } = await sb.from('profesionistas').upsert({ id, oficio: oficio ?? 'Plomería', experiencia, descripcion }));
+  }
+  if (!error && contrasena) ({ error } = await sb.rpc('admin_cambiar_contrasena', { p_id: id, p_password: contrasena }));
+  return redirect(conAviso(error ? formulario : '/admin/cuentas', 'guardado', error), 303);
 };

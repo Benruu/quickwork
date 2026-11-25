@@ -8,27 +8,41 @@ import Icon from '../../components/ui/Icon.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
 import ProfesionistaMini from '../../components/ProfesionistaMini.astro';
 import CotizacionTabla from '../../components/CotizacionTabla.astro';
-import { conteoPorEstado, nombre, profesionista, solicitudesDeCliente, totalDe } from '../../lib/datos';
-import { dinero, fecha, fechaHora } from '../../lib/formato';
+import { conteoPorEstado, datos, totalDe } from '../../lib/datos';
+import { dinero, fecha, fechaHora, hora } from '../../lib/formato';
 import { usaStripe } from '../../lib/config';
+import type { EstadoSolicitud } from '../../lib/tipos';
 
 const usuario = Astro.locals.usuario!;
+const d = datos(Astro.locals);
 const q = Astro.url.searchParams;
-const filtro = q.get('f') ?? 'todas';
 
-// Esta pantalla muestra las solicitudes que siguen abiertas antes de la visita.
-const abiertas = solicitudesDeCliente(usuario.id, ['en_espera', 'por_cotizar', 'por_confirmar']).sort((a, b) => a.fecha.localeCompare(b.fecha));
-const conteo = conteoPorEstado(abiertas);
-const lista = abiertas.filter((s) => filtro === 'todas' || (filtro === 'revisar' ? s.estado === 'por_confirmar' : s.estado !== 'por_confirmar'));
-const seleccionada = lista.find((s) => s.folio === q.get('folio')) ?? lista.find((s) => s.cotizacion) ?? lista[0];
-const pro = seleccionada ? profesionista(seleccionada.profesionistaId) : undefined;
-const primerNombre = pro?.nombre.split(' ')[0];
+// Solicitudes antes de la visita (abiertas) y las que se cerraron sin servicio.
+const GRUPOS: Record<string, EstadoSolicitud[]> = {
+  todas: ['en_espera', 'por_cotizar', 'por_confirmar'],
+  revisar: ['por_confirmar'],
+  espera: ['en_espera', 'por_cotizar'],
+  cerradas: ['denegada', 'cancelada'],
+};
+const todas = await d.solicitudesDeCliente(usuario.id, [...GRUPOS.todas, ...GRUPOS.cerradas]);
+const pedida = todas.find((s) => s.folio === q.get('folio'));
+// Si piden un folio, se abre la pestaña donde está.
+const filtro = q.get('f') ?? (pedida ? (Object.keys(GRUPOS).find((k) => k !== 'todas' && GRUPOS[k].includes(pedida.estado)) === 'cerradas' ? 'cerradas' : 'todas') : 'todas');
+const conteo = conteoPorEstado(todas);
+const lista = todas.filter((s) => (GRUPOS[filtro] ?? GRUPOS.todas).includes(s.estado));
+const seleccionada = lista.find((s) => s.folio === q.get('folio')) ?? lista.find((s) => s.estado === 'por_confirmar') ?? lista[0];
+const [pro, fotos] = seleccionada
+  ? await Promise.all([d.profesionista(seleccionada.profesionistaId), d.fotosSolicitud(seleccionada.id)])
+  : [undefined, []];
+const primerNombre = seleccionada?.profesionistaNombre.split(' ')[0];
 const total = seleccionada ? totalDe(seleccionada) : 0;
+const abierta = seleccionada && GRUPOS.todas.includes(seleccionada.estado);
 
 const TABS = [
-  { f: 'todas', texto: `Todas · ${conteo.todas}` },
+  { f: 'todas', texto: `Abiertas · ${conteo.en_espera + conteo.por_cotizar + conteo.por_confirmar}` },
   { f: 'revisar', texto: `Por revisar · ${conteo.por_confirmar}` },
   { f: 'espera', texto: `En espera · ${conteo.en_espera + conteo.por_cotizar}` },
+  { f: 'cerradas', texto: `Canceladas o denegadas · ${conteo.denegada + conteo.cancelada}` },
 ];
 ---
 <PanelLayout rol="cliente" activo="solicitudes" ruta="Mis solicitudes" titulo="Mis solicitudes y cotizaciones">
@@ -46,16 +60,17 @@ const TABS = [
         <a href={`?f=${filtro}&folio=${s.folio}`} class:list={['card', 'item', { sel: s.folio === seleccionada?.folio }]}>
           <div class="row between"><span class="tiny muted">{s.folio}</span><Chip estado={s.estado} /></div>
           <span class="item-titulo">{s.titulo}</span>
-          <span class="tiny muted">{nombre(s.profesionistaId)} · {fecha(s.fecha)}, {s.fecha.slice(11)} h</span>
+          <span class="tiny muted">{s.profesionistaNombre} · {fecha(s.fecha)}, {hora(s.fecha)} h</span>
           <span class="small link">{s.folio === seleccionada?.folio ? 'Viendo esta solicitud' : 'Ver solicitud →'}</span>
         </a>
       ))}
+      {lista.length === 0 && <p class="muted small">No hay solicitudes en esta pestaña.</p>}
       <InfoBox titulo="Tú tienes la última palabra">Ningún trabajo comienza sin tu aceptación y tu pago de la cotización.</InfoBox>
     </div>
 
-    {seleccionada && pro && (
+    {seleccionada && (
       <section class="card card-pad stack gap-20">
-        {seleccionada.cotizacion ? (
+        {seleccionada.cotizacion && seleccionada.estado === 'por_confirmar' ? (
           <>
             <div class="stack gap-8">
               <h2 class="h2">Cotización de {primerNombre}</h2>
@@ -65,7 +80,8 @@ const TABS = [
               </div>
             </div>
             <h3 class="titulo-servicio">{seleccionada.titulo}</h3>
-            <ProfesionistaMini p={pro} size={44} />
+            {pro && <ProfesionistaMini p={pro} size={44} />}
+            <span class="dato"><Icon name="calendar" />Visita: {fechaHora(seleccionada.fecha)}</span>
             <CotizacionTabla cotizacion={seleccionada.cotizacion} />
             {seleccionada.cotizacion.notas && (
               <p class="tiny muted">{seleccionada.cotizacion.notas} Válida por {seleccionada.cotizacion.validaDias} días desde su envío.</p>
@@ -84,7 +100,7 @@ const TABS = [
               </form>
             </div>
             <p class="tiny muted pago">
-              <Icon name="lock" size={14} /> Pago seguro con Stripe{usaStripe ? ' en modo de prueba: usa la tarjeta 4242 4242 4242 4242.' : '. Modo demo: el pago se simula.'}
+              <Icon name="lock" size={14} /> {usaStripe ? 'Pago seguro con Stripe en modo de prueba: usa la tarjeta 4242 4242 4242 4242.' : 'Pago simulado: al dar clic se confirma el pago sin hacer ningún cargo.'}
             </p>
           </>
         ) : (
@@ -93,20 +109,27 @@ const TABS = [
               <h2 class="h2">{seleccionada.titulo}</h2>
               <Chip estado={seleccionada.estado} />
             </div>
-            <ProfesionistaMini p={pro} size={44} />
+            <span class="tiny muted">{seleccionada.folio} · Enviada el {fechaHora(seleccionada.creada)}</span>
+            {pro ? <ProfesionistaMini p={pro} size={44} /> : <span class="strong">{seleccionada.profesionistaNombre}</span>}
             <span class="dato"><Icon name="calendar" />{fechaHora(seleccionada.fecha)}</span>
             <span class="dato"><Icon name="map-pin" />{seleccionada.direccion}</span>
             <p class="muted">"{seleccionada.descripcion}"</p>
-            <InfoBox titulo="Esperando cotización">
-              {seleccionada.estado === 'en_espera' ? 'QuickWork está revisando tu solicitud.' : `${primerNombre} está preparando tu cotización.`} Te avisaremos cuando llegue.
-            </InfoBox>
-            <form method="post" action="/api/solicitudes/estado">
+            {fotos.length > 0 && <div class="row gap-12 wrap">{fotos.map((f) => <img src={f} alt="Foto de la solicitud" class="foto-sol" />)}</div>}
+            {abierta ? (
+              <InfoBox titulo="Esperando cotización">
+                {seleccionada.estado === 'en_espera' ? 'QuickWork está revisando tu solicitud.' : `${primerNombre} está preparando tu cotización.`} Te avisaremos cuando llegue.
+              </InfoBox>
+            ) : (
+              <InfoBox titulo={seleccionada.estado === 'denegada' ? 'Solicitud denegada' : 'Solicitud cancelada'}>Motivo: {seleccionada.motivo ?? 'Sin motivo registrado'}.</InfoBox>
+            )}
+            {abierta && <form method="post" action="/api/solicitudes/estado">
               <input type="hidden" name="folio" value={seleccionada.folio} />
               <input type="hidden" name="nuevo" value="cancelada" />
               <input type="hidden" name="motivo" value="El cliente canceló la solicitud" />
               <input type="hidden" name="volver" value="/cliente/solicitudes" />
-              <button type="submit" class="btn btn-danger">Cancelar solicitud</button>
-            </form>
+              <input type="hidden" name="aviso" value="cancelada" />
+              <button type="submit" class="btn btn-danger" style="align-self: flex-start">Cancelar solicitud</button>
+            </form>}
           </>
         )}
       </section>
@@ -124,4 +147,5 @@ const TABS = [
   .titulo-servicio { font-size: 19px; font-weight: 700; }
   .decision { display: grid; grid-template-columns: 1fr 160px; gap: 12px; }
   .pago { display: flex; align-items: center; gap: 6px; }
+  .foto-sol { width: 140px; height: 100px; object-fit: cover; border-radius: 8px; }
 </style>

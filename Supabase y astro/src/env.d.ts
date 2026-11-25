@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly STRIPE_SECRET_KEY?: string;
   readonly STRIPE_WEBHOOK_SECRET?: string;
   readonly PUBLIC_SITE_URL?: string;
+  readonly PUBLIC_CUENTAS_PRUEBA?: string;
 }
 
 interface ImportMeta {
@@ -15,7 +16,9 @@ interface ImportMeta {
 
 declare namespace App {
   interface Locals {
-    /** Usuario con sesión (Supabase o modo demo). null si no hay sesión. */
+    /** Usuario con sesión. null si no hay sesión. */
     usuario: import('./lib/tipos').UsuarioSesion | null;
+    /** Cliente de Supabase con la sesión del usuario (respeta RLS). */
+    sb: import('@supabase/supabase-js').SupabaseClient;
   }
 }

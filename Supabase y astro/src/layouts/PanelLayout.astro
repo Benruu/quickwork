@@ -5,7 +5,7 @@ import Sidebar from '../components/layout/Sidebar.astro';
 import Avatar from '../components/ui/Avatar.astro';
 import Icon from '../components/ui/Icon.astro';
 import Aviso from '../components/Aviso.astro';
-import { conteoPorEstado, profesionistasPendientes, solicitudes, solicitudesDeCliente, solicitudesDeProfesionista } from '../lib/datos';
+import { datos } from '../lib/datos';
 import type { ItemMenu, Rol } from '../lib/tipos';
 
 interface Props {
@@ -16,20 +16,30 @@ interface Props {
 }
 const { rol, activo, ruta, titulo } = Astro.props;
 const usuario = Astro.locals.usuario!;
+const d = datos(Astro.locals);
+
+// Contadores del menú (pendientes de cada rol).
+const contador = async (): Promise<Record<string, number>> => {
+  if (rol === 'cliente') return { solicitudes: (await d.solicitudesDeCliente(usuario.id, ['por_confirmar'])).length };
+  if (rol === 'profesionista') return { solicitudes: (await d.solicitudesDeProfesionista(usuario.id, ['por_cotizar'])).length };
+  const [espera, pendientes] = await Promise.all([d.solicitudes(['en_espera']), d.profesionistasPendientes()]);
+  return { solicitudes: espera.length, validaciones: pendientes.length };
+};
+const c = await contador();
 
 // Menús por rol. Los contadores salen de la capa de datos.
 const MENUS: Record<Rol, () => ItemMenu[]> = {
   cliente: () => [
     { clave: 'inicio', texto: 'Inicio', href: '/cliente', icono: 'home' },
     { clave: 'buscar', texto: 'Buscar profesionistas', href: '/cliente/buscar', icono: 'inbox' },
-    { clave: 'solicitudes', texto: 'Mis solicitudes', href: '/cliente/solicitudes', icono: 'file-text', contador: solicitudesDeCliente(usuario.id, ['por_confirmar']).length },
+    { clave: 'solicitudes', texto: 'Mis solicitudes', href: '/cliente/solicitudes', icono: 'file-text', contador: c.solicitudes },
     { clave: 'seguimiento', texto: 'Seguimiento', href: '/cliente/seguimiento', icono: 'map-pin' },
     { clave: 'historial', texto: 'Historial y calificación', href: '/cliente/historial', icono: 'camera' },
     { clave: 'perfil', texto: 'Mi perfil', href: '/cliente/perfil', icono: 'shield-check' },
   ],
   profesionista: () => [
     { clave: 'inicio', texto: 'Inicio', href: '/profesionista', icono: 'home' },
-    { clave: 'solicitudes', texto: 'Solicitudes recibidas', href: '/profesionista/solicitudes', icono: 'inbox', contador: solicitudesDeProfesionista(usuario.id, ['por_cotizar']).length },
+    { clave: 'solicitudes', texto: 'Solicitudes recibidas', href: '/profesionista/solicitudes', icono: 'inbox', contador: c.solicitudes },
     { clave: 'cotizar', texto: 'Cotizar servicio', href: '/profesionista/cotizar', icono: 'file-text' },
     { clave: 'llegada', texto: 'Notificar llegada', href: '/profesionista/llegada', icono: 'map-pin' },
     { clave: 'evidencia', texto: 'Registrar evidencia', href: '/profesionista/evidencia', icono: 'camera' },
@@ -38,9 +48,9 @@ const MENUS: Record<Rol, () => ItemMenu[]> = {
   ],
   admin: () => [
     { clave: 'inicio', texto: 'Inicio', href: '/admin', icono: 'home' },
-    { clave: 'solicitudes', texto: 'Solicitudes', href: '/admin/solicitudes', icono: 'clipboard', contador: conteoPorEstado(solicitudes()).en_espera },
+    { clave: 'solicitudes', texto: 'Solicitudes', href: '/admin/solicitudes', icono: 'clipboard', contador: c.solicitudes },
     { clave: 'cuentas', texto: 'Cuentas', href: '/admin/cuentas', icono: 'users' },
-    { clave: 'validaciones', texto: 'Validaciones', href: '/admin/validaciones', icono: 'shield-check', contador: profesionistasPendientes().length },
+    { clave: 'validaciones', texto: 'Validaciones', href: '/admin/validaciones', icono: 'shield-check', contador: c.validaciones },
   ],
 };
 
@@ -54,10 +64,9 @@ const PERFIL: Record<Rol, string> = { cliente: '/cliente/perfil', profesionista:
       <header class="topbar">
         <span class="migas">{RAIZ[rol]} / <span class="actual">{ruta}</span></span>
         <div class="derecha">
-          {usuario.demo && <span class="chip chip-gris" title="Datos de ejemplo. Configura Supabase en .env para usar datos reales.">Modo demo</span>}
           <details class="cuenta">
             <summary>
-              <Avatar nombre={usuario.nombre} size={38} />
+              <Avatar nombre={usuario.nombre} size={38} src={usuario.foto} />
               <span class="stack">
                 <span class="nombre">{usuario.nombre}</span>
                 <span class="detalle">{usuario.detalle}</span>
@@ -78,8 +87,8 @@ const PERFIL: Record<Rol, string> = { cliente: '/cliente/perfil', profesionista:
         <slot />
       </main>
       <footer class="pie">
-        <span>© 2026 QuickWork · Datos ilustrativos</span>
-        <a href="mailto:soporte@quickwork.demo">Ayuda y soporte</a>
+        <span>© 2026 QuickWork</span>
+        <a href="mailto:soporte@quickwork.mx">Ayuda y soporte</a>
       </footer>
     </div>
   </div>

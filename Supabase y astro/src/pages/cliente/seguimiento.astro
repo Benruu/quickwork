@@ -1,5 +1,5 @@
 ---
-// Cliente · Seguimiento del servicio
+// Cliente · Seguimiento del servicio (confirmado o en curso)
 import PanelLayout from '../../layouts/PanelLayout.astro';
 import PageHeader from '../../components/ui/PageHeader.astro';
 import Chip from '../../components/ui/Chip.astro';
@@ -7,32 +7,42 @@ import Icon from '../../components/ui/Icon.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
 import ProfesionistaMini from '../../components/ProfesionistaMini.astro';
 import FotoPlaceholder from '../../components/FotoPlaceholder.astro';
-import { avancesDe, evidenciaDe, profesionista, servicioActivoCliente, totalDe } from '../../lib/datos';
+import { datos, totalDe } from '../../lib/datos';
 import { dinero, fecha, fechaHora, hora } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const s = servicioActivoCliente(usuario.id);
-const pro = s ? profesionista(s.profesionistaId) : undefined;
-const avance = s ? avancesDe(s.folio)[0] : undefined;
-const evidencia = s ? evidenciaDe(s.folio) : undefined;
-const primerNombre = pro?.nombre.split(' ')[0];
+const d = datos(Astro.locals);
+const pedido = Astro.url.searchParams.get('folio');
+const activos = await d.solicitudesDeCliente(usuario.id, ['confirmado', 'en_curso']);
+const s = activos.find((x) => x.folio === pedido) ?? activos.find((x) => x.estado === 'en_curso') ?? activos[0];
+const [pro, avances, evidencia] = s
+  ? await Promise.all([d.profesionista(s.profesionistaId), d.avancesDe(s.id), d.evidenciaDe(s.id)])
+  : [undefined, [], undefined];
+const avance = avances[0];
+const primerNombre = s?.profesionistaNombre.split(' ')[0];
+const enCurso = s?.estado === 'en_curso';
 
 const PASOS = [
-  { texto: 'Cotización aceptada', icono: 'circle-check', estado: 'hecho' },
-  { texto: 'Llegada confirmada', icono: 'circle-check', estado: s?.llegada ? 'hecho' : 'pendiente' },
-  { texto: 'Reparación en curso', icono: 'wrench', estado: s?.estado === 'en_curso' ? 'actual' : 'pendiente' },
-  { texto: 'Finalización pendiente', icono: 'flag', estado: 'pendiente' },
+  { texto: 'Cotización pagada', icono: 'circle-check', estado: 'hecho' },
+  { texto: enCurso ? 'Llegada confirmada' : 'Llegada pendiente', icono: enCurso ? 'circle-check' : 'map-pin', estado: enCurso ? 'hecho' : 'actual' },
+  { texto: 'Trabajo en curso', icono: 'wrench', estado: enCurso ? 'actual' : 'pendiente' },
+  { texto: 'Finalización y evidencia', icono: 'flag', estado: 'pendiente' },
 ];
 ---
 <PanelLayout rol="cliente" activo="seguimiento" ruta="Seguimiento" titulo="Seguimiento del servicio">
   <PageHeader titulo="Seguimiento de tu servicio" descripcion="Consulta la llegada, el avance y las fotos compartidas por tu profesionista.">
-    {s && <Chip slot="accion" tono="teal">Servicio en curso</Chip>}
+    {s && <Chip slot="accion" tono={enCurso ? 'marino' : 'teal'}>{enCurso ? 'Servicio en curso' : 'Visita programada'}</Chip>}
   </PageHeader>
 
-  {!s || !pro ? (
-    <InfoBox titulo="No tienes servicios en curso">Cuando aceptes y pagues una cotización, aquí verás el avance de tu servicio.</InfoBox>
+  {!s ? (
+    <InfoBox titulo="No tienes servicios activos">Cuando aceptes y pagues una cotización, aquí verás la llegada y el avance de tu servicio.</InfoBox>
   ) : (
     <>
+      {activos.length > 1 && (
+        <nav class="tabs" aria-label="Elegir servicio">
+          {activos.map((x) => <a href={`?folio=${x.folio}`} class:list={['tab', { on: x.folio === s.folio }]}>{x.folio} · {x.titulo}</a>)}
+        </nav>
+      )}
       <ol class="card pasos" aria-label="Progreso del servicio">
         {PASOS.map((p) => (
           <li class={p.estado} aria-current={p.estado === 'actual' ? 'step' : undefined}>
@@ -44,41 +54,58 @@ const PASOS = [
       <div class="main-aside-wide">
         <div class="stack gap-20">
           <section class="card card-pad stack gap-16">
-            <h2 class="h2">{primerNombre} ya está en tu domicilio</h2>
-            {s.llegada && (
-              <div class="llegada">
-                <Icon name="circle-check" size={18} />
-                <div class="stack gap-4">
-                  <span class="strong" style="color: #22694a">Llegada registrada a las {hora(s.llegada)} h</span>
-                  <span class="tiny" style="color: var(--ink)">{fecha(s.llegada)} · La reparación comenzó a las 16:05 h.</span>
-                </div>
-              </div>
+            {enCurso ? (
+              <>
+                <h2 class="h2">{primerNombre} ya está en tu domicilio</h2>
+                {s.llegada && (
+                  <div class="llegada">
+                    <Icon name="circle-check" size={18} />
+                    <div class="stack gap-4">
+                      <span class="strong" style="color: #22694a">Llegada registrada a las {hora(s.llegada)} h</span>
+                      <span class="tiny" style="color: var(--ink)">{fecha(s.llegada)}</span>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <h2 class="h2">Tu visita está agendada</h2>
+                <p class="small muted">{primerNombre} llegará el {fechaHora(s.fecha)}. Cuando llegue, aquí verás la confirmación.</p>
+              </>
             )}
-            {avance && (
+            {avance ? (
               <>
                 <span class="small muted">Actualización de {primerNombre} · {hora(avance.fecha)} h</span>
                 <p style="color: var(--ink); font-size: 14px">"{avance.texto}"</p>
                 <div class="stack gap-8">
                   <div class="row between tiny"><span class="muted">Avance del trabajo</span><span class="strong" style="color: var(--pri)">{avance.avance}%</span></div>
                   <div class="progress" role="progressbar" aria-valuenow={avance.avance} aria-valuemin="0" aria-valuemax="100" aria-label="Avance del trabajo"><span style={`width: ${avance.avance}%`}></span></div>
-                  <span class="tiny muted">Finalización estimada: {avance.finEstimado} h</span>
+                  {avance.finEstimado && <span class="tiny muted">Finalización estimada: {avance.finEstimado} h</span>}
                 </div>
               </>
+            ) : enCurso && <p class="small muted">{primerNombre} aún no publica avances.</p>}
+            {avances.length > 1 && (
+              <details>
+                <summary class="small">Ver avances anteriores ({avances.length - 1})</summary>
+                <ul class="stack gap-8" style="margin-top: 10px">
+                  {avances.slice(1).map((a) => <li class="small"><span class="muted">{hora(a.fecha)} h · {a.avance}% —</span> {a.texto}</li>)}
+                </ul>
+              </details>
             )}
           </section>
 
-          {evidencia && (
+          {evidencia?.antes && (
             <section class="card card-pad stack gap-16">
               <h2 class="h2">Evidencia compartida</h2>
               <div class="evidencia">
                 <div class="stack gap-8">
-                  <FotoPlaceholder src={evidencia.antes.src} texto={evidencia.antes.texto} alto={130} />
-                  <span class="tiny muted">{evidencia.antes.texto}</span>
+                  <FotoPlaceholder src={evidencia.antes.src} texto="Antes" alto={150} />
+                  <span class="tiny muted">Antes</span>
                 </div>
                 <div class="stack gap-12">
                   <Chip tono="teal" class="chip-inicio">Foto recibida · {hora(evidencia.antes.fecha)} h</Chip>
-                  <p class="small" style="color: var(--ink)">{primerNombre} documentó el estado inicial del lavabo y la conexión dañada.</p>
-                  <p class="tiny muted">La evidencia del resultado aparecerá aquí al finalizar el trabajo.</p>
+                  {evidencia.descripcion && <p class="small" style="color: var(--ink)">{evidencia.descripcion}</p>}
+                  <p class="tiny muted">La foto del resultado aparecerá en tu historial al terminar el trabajo.</p>
                 </div>
               </div>
             </section>
@@ -89,17 +116,17 @@ const PASOS = [
           <section class="card card-pad stack gap-16">
             <div class="row between"><span class="tiny muted">SERVICIO {s.folio}</span><Chip estado={s.estado} /></div>
             <h3 class="titulo-servicio">{s.titulo}</h3>
-            <ProfesionistaMini p={pro} size={52} />
+            {pro && <ProfesionistaMini p={pro} size={52} />}
             <hr class="divider" />
             <span class="dato"><Icon name="calendar" />{fechaHora(s.fecha)}</span>
             <span class="dato"><Icon name="map-pin" />{s.direccion}</span>
             <hr class="divider" />
             <span class="small muted">Total pagado</span>
             <span class="total">{dinero(totalDe(s))} MXN</span>
-            <a href={`tel:${pro.telefono?.replace(/\s/g, '') ?? ''}`} class="btn btn-primary btn-lg btn-block">Contactar a {primerNombre}</a>
+            {pro?.telefono && <a href={`tel:${pro.telefono.replace(/\s/g, '')}`} class="btn btn-primary btn-lg btn-block">Llamar a {primerNombre} · {pro.telefono}</a>}
           </section>
           <InfoBox titulo="Tu servicio, con transparencia">Revisa el alcance acordado. Si surge un costo adicional, {primerNombre} debe consultarlo contigo antes de realizarlo.</InfoBox>
-          <a href="mailto:soporte@quickwork.demo" class="btn btn-secondary btn-lg btn-block">Necesito ayuda con mi servicio</a>
+          <a href={`mailto:soporte@quickwork.mx?subject=Ayuda con el servicio ${s.folio}`} class="btn btn-secondary btn-lg btn-block">Necesito ayuda con mi servicio</a>
         </div>
       </div>
     </>

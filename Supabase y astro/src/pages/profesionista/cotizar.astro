@@ -7,14 +7,17 @@ import Icon from '../../components/ui/Icon.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
 import ServicioLateral from '../../components/ServicioLateral.astro';
 import CotizacionEditor from '../../components/react/CotizacionEditor';
-import { nombre, solicitud, solicitudesDeProfesionista } from '../../lib/datos';
+import { datos } from '../../lib/datos';
 
 const usuario = Astro.locals.usuario!;
+const d = datos(Astro.locals);
 const pedido = Astro.url.searchParams.get('folio');
-const pendientes = solicitudesDeProfesionista(usuario.id, ['por_cotizar']);
-const s = (pedido ? solicitud(pedido) : undefined) ?? pendientes[0];
-const esMia = s && s.profesionistaId === usuario.id;
-const cliente = s ? nombre(s.clienteId).split(' ')[0] : '';
+// Se pueden cotizar las solicitudes "por cotizar" y corregir las "por confirmar" (aún sin pagar).
+const cotizables = await d.solicitudesDeProfesionista(usuario.id, ['por_cotizar', 'por_confirmar']);
+const s = cotizables.find((x) => x.folio === pedido) ?? cotizables.find((x) => x.estado === 'por_cotizar');
+const esMia = Boolean(s);
+const cliente = s ? s.clienteNombre.split(' ')[0] : '';
+const fotos = s ? await d.fotosSolicitud(s.id) : [];
 ---
 <PanelLayout rol="profesionista" activo="cotizar" ruta="Cotizar servicio">
   <PageHeader titulo="Cotización del servicio" descripcion="Define el alcance y los costos antes de comenzar el trabajo.">
@@ -26,13 +29,22 @@ const cliente = s ? nombre(s.clienteId).split(' ')[0] : '';
   ) : (
     <div class="main-aside">
       <section class="card card-pad stack gap-16">
+        {cotizables.length > 1 && (
+          <div class="field"><label class="label" for="cambiar">Solicitud a cotizar</label>
+            <select class="input" id="cambiar" onchange="location.search='?folio='+this.value">
+              {cotizables.map((x) => <option value={x.folio} selected={x.folio === s.folio}>{x.folio} · {x.titulo} ({x.estado === 'por_cotizar' ? 'nueva' : 'ya cotizada'})</option>)}
+            </select>
+          </div>
+        )}
         <div class="row between"><h2 class="h2">Conceptos de la cotización</h2><span class="tiny muted">Moneda: MXN</span></div>
-        <CotizacionEditor client:load folio={s.folio} nombreCliente={cliente} inicial={s.cotizacion?.conceptos} />
+        <CotizacionEditor client:load folio={s.folio} nombreCliente={cliente} inicial={s.cotizacion?.conceptos} notasIniciales={s.cotizacion?.notas} />
       </section>
       <div class="stack gap-20">
-        <ServicioLateral s={s} etiqueta="Servicio aceptado" cita />
+        <ServicioLateral s={s} etiqueta={s.estado === 'por_cotizar' ? 'Servicio aceptado' : 'Cotización enviada'} cita>
+          {fotos.length > 0 && <div class="row gap-8 wrap">{fotos.map((f) => <img src={f} alt="Foto del cliente" style="width: 96px; height: 72px; object-fit: cover; border-radius: 6px" />)}</div>}
+        </ServicioLateral>
         <InfoBox titulo="Precios claros, mejores acuerdos">La cotización se enviará a {cliente} para su revisión. Espera su aceptación y su pago antes de realizar el trabajo.</InfoBox>
-        <span class="tiny muted row gap-8"><Icon name="clock" size={16} />Cotización válida por 7 días desde su envío.</span>
+        <span class="tiny muted row gap-8"><Icon name="clock" size={16} />Cotización válida por 7 días desde su envío. Puedes corregirla mientras el cliente no la pague.</span>
       </div>
     </div>
   )}

@@ -3,7 +3,7 @@
 import Avatar from './ui/Avatar.astro';
 import Chip from './ui/Chip.astro';
 import Icon from './ui/Icon.astro';
-import { OFICIOS, ZONAS, profesionista } from '../lib/datos';
+import { OFICIOS, ZONAS, datos } from '../lib/datos';
 import { ESTADOS_CUENTA } from '../lib/estados';
 import { fecha } from '../lib/formato';
 import type { Perfil, Rol } from '../lib/tipos';
@@ -12,7 +12,7 @@ interface Props {
   cuenta?: Perfil;
 }
 const { cuenta } = Astro.props;
-const pro = cuenta?.rol === 'profesionista' ? profesionista(cuenta.id) : undefined;
+const pro = cuenta?.rol === 'profesionista' ? await datos(Astro.locals).profesionista(cuenta.id) : undefined;
 const rol: Rol = cuenta?.rol ?? 'cliente';
 const [nombres, ...apellidos] = (cuenta?.nombre ?? '').split(' ');
 const ROLES: [Rol, string][] = [['cliente', 'Cliente'], ['profesionista', 'Profesionista'], ['admin', 'Administrador']];
@@ -34,9 +34,9 @@ const ROLES: [Rol, string][] = [['cliente', 'Cliente'], ['profesionista', 'Profe
       </fieldset>
       <div class="grid-2">
         <div class="field"><label class="label" for="nombres">Nombre(s)</label><input class="input" id="nombres" name="nombres" value={nombres} required /></div>
-        <div class="field"><label class="label" for="apellidos">Apellidos</label><input class="input" id="apellidos" name="apellidos" value={apellidos.join(' ')} required /></div>
-        <div class="field"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" value={cuenta?.correo} required /></div>
-        <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" value={cuenta?.telefono} /></div>
+        <div class="field"><label class="label" for="apellidos">Apellidos</label><input class="input" id="apellidos" name="apellidos" value={apellidos.join(' ')} /></div>
+        <div class="field"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" value={cuenta?.correo} required={!cuenta} readonly={Boolean(cuenta)} title={cuenta ? 'El correo no se puede cambiar' : undefined} /></div>
+        <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" value={cuenta?.telefono} pattern="[0-9 ]{10,14}" title="10 dígitos" /></div>
         <div class="field span-2"><label class="label" for="zona">Alcaldía o colonia</label><select class="input" id="zona" name="zona">{ZONAS.map((z) => <option selected={z === cuenta?.zona}>{z}</option>)}</select></div>
       </div>
     </section>
@@ -75,7 +75,8 @@ const ROLES: [Rol, string][] = [['cliente', 'Cliente'], ['profesionista', 'Profe
   {cuenta && (
     <div class="stack gap-20">
       <section class="card card-pad stack gap-16">
-        <Avatar nombre={cuenta.nombre} size={64} src={pro?.foto} />
+        <Avatar nombre={cuenta.nombre} size={64} src={cuenta.foto ?? pro?.foto} />
+        <span class="tiny muted">{cuenta.correo}</span>
         <div class="stack gap-4"><span class="strong" style="font-size: 18px">{cuenta.nombre}</span><span class="small muted">Miembro desde el {fecha(cuenta.alta)}</span></div>
         <div class="row gap-8"><Chip tono="teal">{ROLES.find(([r]) => r === cuenta.rol)?.[1]}</Chip><Chip cuenta={cuenta.estado} /></div>
         {pro && pro.estado === 'aprobada' && (
@@ -83,7 +84,7 @@ const ROLES: [Rol, string][] = [['cliente', 'Cliente'], ['profesionista', 'Profe
             <hr class="divider" />
             <div class="grid-3" style="gap: 12px">
               <span class="stack"><b class="num">{pro.servicios}</b><span class="tiny muted">Servicios</span></span>
-              <span class="stack"><b class="num">{pro.calificacion} <span class="stars">★</span></b><span class="tiny muted">Calificación</span></span>
+              <span class="stack"><b class="num">{pro.resenas ? pro.calificacion : '—'} <span class="stars">★</span></b><span class="tiny muted">Calificación</span></span>
               <span class="stack"><b class="num">{pro.confianza}</b><span class="tiny muted">Confianza</span></span>
             </div>
           </>

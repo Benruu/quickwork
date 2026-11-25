@@ -7,11 +7,19 @@ import Icon from '../../components/ui/Icon.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
 import ServicioLateral from '../../components/ServicioLateral.astro';
 import SubirFotos from '../../components/react/SubirFotos';
-import { servicioActivoProfesionista } from '../../lib/datos';
-import { hora } from '../../lib/formato';
+import FotoPlaceholder from '../../components/FotoPlaceholder.astro';
+import { datos } from '../../lib/datos';
+import { ahora, hora } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const s = servicioActivoProfesionista(usuario.id);
+const d = datos(Astro.locals);
+const pedido = Astro.url.searchParams.get('folio');
+const enCurso = await d.serviciosEnCurso(usuario.id);
+const s = enCurso.find((x) => x.folio === pedido) ?? enCurso[0];
+const [avances, evidencia] = s ? await Promise.all([d.avancesDe(s.id), d.evidenciaDe(s.id)]) : [[], undefined];
+const ultimo = avances[0];
+// Hora sugerida de término: dentro de una hora.
+const sugerida = (() => { const [h, m] = ahora().slice(11).split(':').map(Number); return `${String(Math.min(h + 1, 23)).padStart(2, '0')}:${String(m).padStart(2, '0')}`; })();
 ---
 <PanelLayout rol="profesionista" activo="evidencia" ruta="Registrar evidencia" titulo="Evidencia del trabajo">
   <PageHeader titulo="Evidencia del trabajo realizado" descripcion="Documenta el resultado y comparte con tu cliente el trabajo que hiciste.">
@@ -21,13 +29,43 @@ const s = servicioActivoProfesionista(usuario.id);
   {!s ? (
     <InfoBox titulo="Sin servicios en curso">Primero notifica tu llegada a un servicio.</InfoBox>
   ) : (
+    <>
+    {enCurso.length > 1 && (
+      <nav class="tabs" aria-label="Elegir servicio">
+        {enCurso.map((x) => <a href={`?folio=${x.folio}`} class:list={['tab', { on: x.folio === s.folio }]}>{x.folio} · {x.titulo}</a>)}
+      </nav>
+    )}
     <div class="main-aside">
+      <div class="stack gap-20">
+      <form method="post" action="/api/avances" class="card card-pad stack gap-16">
+        <input type="hidden" name="folio" value={s.folio} />
+        <div class="stack gap-8">
+          <h2 class="h2">Publicar avance</h2>
+          <p class="small muted">Cuéntale al cliente cómo va el trabajo. Lo verá en su pantalla de Seguimiento.</p>
+        </div>
+        {ultimo && <p class="tiny muted">Último avance ({hora(ultimo.fecha)} h · {ultimo.avance}%): "{ultimo.texto}"</p>}
+        <div class="field"><label class="label" for="mensaje">Mensaje</label>
+          <textarea class="input" id="mensaje" name="mensaje" rows="2" required maxlength="400" placeholder="Ej. Ya retiré la pieza dañada; ahora instalo la nueva."></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label class="label" for="avance">Avance del trabajo (%)</label>
+            <input class="input" id="avance" name="avance" type="number" min="0" max="100" step="5" value={Math.min((ultimo?.avance ?? 0) + 20, 100)} required />
+          </div>
+          <div class="field"><label class="label" for="fin_estimado">Hora estimada de término</label>
+            <input class="input" id="fin_estimado" name="fin_estimado" type="time" value={ultimo?.finEstimado ?? sugerida} />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-lg"><Icon name="send" />Publicar avance</button>
+      </form>
       <form method="post" action="/api/evidencias" enctype="multipart/form-data" class="card card-pad stack gap-20">
         <input type="hidden" name="folio" value={s.folio} />
         <div class="stack gap-8">
           <h2 class="h2">Fotos del servicio</h2>
-          <p class="small muted">Agrega al menos una foto de antes y una de después. Evita incluir rostros o documentos personales.</p>
+          <p class="small muted">Agrega fotos de antes y al menos una de después (JPG o PNG, máximo 10 MB). Evita incluir rostros o documentos personales. Al enviar, el servicio queda como <strong>Completado</strong>.</p>
         </div>
+        {evidencia?.antes && (
+          <div class="row gap-12"><div style="width: 160px"><FotoPlaceholder src={evidencia.antes.src} texto="Foto de antes ya enviada" alto={100} /></div><span class="tiny muted">Ya enviaste una foto de antes a las {hora(evidencia.antes.fecha)} h. Solo te falta la de después.</span></div>
+        )}
         <div class="grid-2">
           <div class="field"><span class="small" style="color: var(--ink)">Antes del trabajo</span><SubirFotos client:visible name="antes" titulo="Cargar fotos de antes" /></div>
           <div class="field"><span class="small" style="color: var(--ink)">Después del trabajo</span><SubirFotos client:visible name="despues" titulo="Cargar fotos de después" /></div>
@@ -38,8 +76,9 @@ const s = servicioActivoProfesionista(usuario.id);
         </div>
         <label class="check small"><input type="checkbox" name="confirmo" required /> Confirmo que las fotos y la descripción corresponden al servicio realizado.</label>
         <button type="submit" class="btn btn-primary btn-lg btn-block"><Icon name="send" />Enviar evidencia</button>
-        <span class="tiny muted" style="text-align: center">El cliente podrá revisar la evidencia al finalizar el servicio.</span>
+        <span class="tiny muted" style="text-align: center">El cliente podrá revisar la evidencia y calificar el servicio.</span>
       </form>
+      </div>
       <div class="stack gap-20">
         <ServicioLateral s={s} etiqueta="Llegada notificada">
           <hr class="divider" />
@@ -52,5 +91,6 @@ const s = servicioActivoProfesionista(usuario.id);
         </section>
       </div>
     </div>
+    </>
   )}
 </PanelLayout>

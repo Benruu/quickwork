@@ -16,17 +16,23 @@ const MENSAJES: Record<string, string> = {
   aprobado: 'Profesionista aprobado: ya aparece en las búsquedas.',
   rechazado: 'Registro rechazado. El profesionista verá el motivo.',
   borrada: 'Se borró correctamente.',
+  creada: 'Cuenta creada.',
+  avance: 'Avance publicado. El cliente ya lo puede ver.',
+  pagado: 'Pago confirmado. Tu visita quedó agendada.',
+  direccion: 'Dirección guardada.',
+  contrasena: 'Contraseña actualizada.',
   error: 'No se pudo completar la acción. Intenta de nuevo.',
 };
 
 const codigo = Astro.url.searchParams.get('aviso') ?? (Astro.url.searchParams.get('enviada') ? 'enviada' : null);
+// En errores, "msg" trae el motivo que devolvió la base de datos (ej. "Cambio de en_curso a por_cotizar no permitido").
+const detalle = codigo === 'error' ? Astro.url.searchParams.get('msg')?.slice(0, 200) : null;
 const texto = codigo ? MENSAJES[codigo] : null;
-const demo = Astro.locals.usuario?.demo;
 ---
 {texto && (
   <div class:list={['aviso', { error: codigo === 'error' }]} role="status">
     <Icon name={codigo === 'error' ? 'alert-circle' : 'circle-check'} size={18} />
-    <span>{texto}{demo && codigo !== 'error' && <span class="muted"> (Modo demo: no se guardó nada.)</span>}</span>
+    <span>{texto}{detalle && <> Motivo: {detalle}.</>}</span>
   </div>
 )}
 

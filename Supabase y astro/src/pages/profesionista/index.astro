@@ -5,13 +5,21 @@ import PageHeader from '../../components/ui/PageHeader.astro';
 import StatCard from '../../components/ui/StatCard.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
-import { HOY, nombre, profesionista, servicioActivoProfesionista, solicitudesDeProfesionista } from '../../lib/datos';
-import { fechaConDia, fechaHora, hora } from '../../lib/formato';
+import { datos } from '../../lib/datos';
+import { esHoy, fechaConDia, fechaHora, hora } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const yo = profesionista(usuario.id)!;
-const nuevas = solicitudesDeProfesionista(usuario.id, ['por_cotizar']);
-const proximo = servicioActivoProfesionista(usuario.id);
+const d = datos(Astro.locals);
+const [yo, nuevas, agenda] = await Promise.all([
+  d.profesionista(usuario.id),
+  d.solicitudesDeProfesionista(usuario.id, ['por_cotizar']),
+  d.solicitudesDeProfesionista(usuario.id, ['en_curso', 'confirmado']),
+]);
+if (!yo) return Astro.redirect('/login');
+// Primero lo que está en curso; si no, la visita pagada más próxima.
+const proximo = agenda.find((s) => s.estado === 'en_curso') ?? agenda[0];
+const deHoy = agenda.filter((s) => esHoy(s.fecha));
+const nivel = yo.confianza >= 90 ? 'Nivel excelente' : yo.confianza >= 75 ? 'Nivel bueno' : 'En crecimiento';
 const PASOS = [
   { icono: 'inbox', titulo: 'Recibe y acepta', texto: 'Elige tus solicitudes' },
   { icono: 'file-text', titulo: 'Envía tu cotización', texto: 'Define conceptos y precios' },
@@ -26,26 +34,30 @@ const PASOS = [
 
   <div class="grid-4">
     <StatCard titulo="Solicitudes nuevas" valor={nuevas.length} icono="inbox" detalle="Esperan tu respuesta" />
-    <StatCard titulo="Servicios de hoy" valor={proximo ? 1 : 0} icono="calendar" detalle={proximo ? `Tu próxima visita es a las ${hora(proximo.fecha)}` : 'Sin visitas hoy'} />
+    <StatCard titulo="Servicios de hoy" valor={deHoy.length} icono="calendar" detalle={deHoy.length ? `Primera visita a las ${hora(deHoy[0].fecha)}` : 'Sin visitas hoy'} />
     <StatCard titulo="Servicios realizados" valor={yo.servicios} icono="briefcase" detalle="Experiencia que genera confianza" />
-    <StatCard titulo="Índice de confiabilidad" valor={`${yo.confianza} / 100`} icono="shield-check" detalle={`Nivel excelente · Promedio ${yo.calificacion} ★`} />
+    <StatCard titulo="Índice de confiabilidad" valor={`${yo.confianza} / 100`} icono="shield-check" detalle={yo.resenas ? `${nivel} · Promedio ${yo.calificacion} ★` : 'Aún sin reseñas'} />
   </div>
 
   <div class="dos">
     {proximo && (
       <section class="card card-pad stack gap-16">
-        <div class="row between"><h2 class="h2">Tu próximo servicio</h2><span class="tiny muted">Hoy · {fechaConDia(HOY).split(' ').slice(0, 3).join(' ')}</span></div>
-        <div class="row between"><span class="eyebrow">Servicio {proximo.folio}</span><Chip tono="teal">Visita programada</Chip></div>
+        <div class="row between"><h2 class="h2">Tu próximo servicio</h2><span class="tiny muted">{esHoy(proximo.fecha) ? 'Hoy · ' : ''}{fechaConDia(proximo.fecha)}</span></div>
+        <div class="row between"><span class="eyebrow">Servicio {proximo.folio}</span>{proximo.estado === 'en_curso' ? <Chip tono="marino">En curso</Chip> : <Chip tono="teal">Visita programada</Chip>}</div>
         <h3 class="titulo-servicio">{proximo.titulo}</h3>
-        <span class="strong">{nombre(proximo.clienteId)}</span>
+        <span class="strong">{proximo.clienteNombre}</span>
         <span class="dato"><Icon name="map-pin" />{proximo.direccion}</span>
         <span class="dato"><Icon name="calendar" />{fechaHora(proximo.fecha)}</span>
-        <a href="/profesionista/llegada" class="btn btn-primary btn-lg" style="align-self: flex-start"><Icon name="map-pin" />Ver servicio y notificar llegada</a>
+        {proximo.estado === 'en_curso' ? (
+          <a href={`/profesionista/evidencia?folio=${proximo.folio}`} class="btn btn-primary btn-lg" style="align-self: flex-start"><Icon name="camera" />Publicar avance o evidencia</a>
+        ) : (
+          <a href={`/profesionista/llegada?folio=${proximo.folio}`} class="btn btn-primary btn-lg" style="align-self: flex-start"><Icon name="map-pin" />Ver servicio y notificar llegada</a>
+        )}
       </section>
     )}
     <section class="card card-dark oportunidad stack gap-20">
       <h2 class="titulo-oscuro">Tu siguiente oportunidad está aquí.</h2>
-      <p class="texto-oscuro">Tienes {nuevas.length} solicitudes nuevas en tu zona. Revisa los detalles y elige las que se ajustan a tu agenda.</p>
+      <p class="texto-oscuro">{nuevas.length ? `Tienes ${nuevas.length} ${nuevas.length === 1 ? 'solicitud nueva' : 'solicitudes nuevas'} por cotizar. Revisa los detalles y elige las que se ajustan a tu agenda.` : 'Por ahora no tienes solicitudes nuevas. Mantén tu perfil completo para recibir más.'}</p>
       <a href="/profesionista/solicitudes" class="btn btn-primary btn-lg btn-block"><Icon name="arrow-right" />Ver solicitudes</a>
       <span class="tip"><Icon name="lightbulb" size={16} />Responder a tiempo ayuda a fortalecer tu reputación.</span>
     </section>

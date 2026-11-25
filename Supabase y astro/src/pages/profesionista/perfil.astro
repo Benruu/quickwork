@@ -6,11 +6,13 @@ import Avatar from '../../components/ui/Avatar.astro';
 import Chip from '../../components/ui/Chip.astro';
 import Icon from '../../components/ui/Icon.astro';
 import PasswordField from '../../components/ui/PasswordField.astro';
-import { OFICIOS, ZONAS, profesionista } from '../../lib/datos';
+import { OFICIOS, ZONAS, datos } from '../../lib/datos';
 import { mesAnio } from '../../lib/formato';
 
 const usuario = Astro.locals.usuario!;
-const yo = profesionista(usuario.id)!;
+const d = datos(Astro.locals);
+const [yo, documentos] = await Promise.all([d.profesionista(usuario.id), d.documentosDe(usuario.id)]);
+if (!yo) return Astro.redirect('/login');
 ---
 <PanelLayout rol="profesionista" activo="perfil" ruta="Gestionar perfil">
   <PageHeader titulo="Gestiona tu perfil profesional" descripcion="Así te ven los clientes cuando buscan un profesionista.">
@@ -26,26 +28,28 @@ const yo = profesionista(usuario.id)!;
         <Chip tono="verde">Perfil verificado</Chip>
         <hr class="divider" style="width: 100%" />
         <div class="metricas">
-          <span class="stack"><b>{yo.calificacion.toFixed(1)} ★</b><span class="tiny muted">Calificación</span></span>
+          <span class="stack"><b>{yo.resenas ? `${yo.calificacion.toFixed(1)} ★` : '—'}</b><span class="tiny muted">Calificación</span></span>
           <span class="stack"><b>{yo.servicios}</b><span class="tiny muted">Servicios</span></span>
           <span class="stack"><b>{yo.confianza}</b><span class="tiny muted">Confianza</span></span>
         </div>
         <span class="tiny muted">En QuickWork desde {mesAnio(yo.alta)}</span>
         <label class="btn btn-secondary btn-lg btn-block">
-          Cambiar foto
+          <Icon name="camera" size={16} />Elegir foto nueva
           <input type="file" accept="image/jpeg,image/png" form="form-perfil" name="foto" class="sr-only" />
         </label>
+        <span class="tiny muted">JPG o PNG, máximo 5 MB. Se guarda al dar clic en «Guardar cambios».</span>
       </section>
 
       <section class="card card-pad stack gap-12">
         <h2 class="h2">Documentos de validación</h2>
         <p class="tiny muted">Solo el equipo de administración puede verlos.</p>
-        {[['id-card', 'Identificación oficial (INE)'], ['file-text', 'Certificado de oficio']].map(([icono, texto]) => (
-          <div class="doc">
-            <Icon name={icono} size={20} />
-            <span class="small" style="flex: 1; color: var(--ink)">{texto}</span>
+        {documentos.length === 0 && <p class="small muted">Tu perfil fue validado por el equipo de QuickWork.</p>}
+        {documentos.map((doc) => (
+          <a class="doc" href={doc.url} target="_blank" rel="noopener">
+            <Icon name={doc.tipo === 'ine' ? 'id-card' : 'file-text'} size={20} />
+            <span class="small" style="flex: 1; color: var(--ink)">{doc.tipo === 'ine' ? 'Identificación oficial (INE)' : 'Certificado de oficio'}<br /><span class="tiny muted">{doc.nombre}</span></span>
             <Chip tono="verde">Aprobado</Chip>
-          </div>
+          </a>
         ))}
       </section>
     </div>
@@ -57,7 +61,7 @@ const yo = profesionista(usuario.id)!;
           <div class="grid-2">
             <div class="field"><label class="label" for="nombre">Nombre completo</label><input class="input" id="nombre" name="nombre" value={yo.nombre} required /></div>
             <div class="field"><label class="label" for="telefono">Teléfono</label><input class="input" id="telefono" name="telefono" type="tel" value={yo.telefono} /></div>
-            <div class="field span-2"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" name="correo" type="email" value={yo.correo} /></div>
+            <div class="field span-2"><label class="label" for="correo">Correo electrónico</label><input class="input" id="correo" type="email" value={yo.correo} readonly title="Para cambiar tu correo escribe a soporte" /></div>
           </div>
         </section>
         <section class="card card-pad stack gap-16">
@@ -65,8 +69,9 @@ const yo = profesionista(usuario.id)!;
           <div class="grid-2">
             <div class="field"><label class="label" for="oficio">Oficio</label><select class="input" id="oficio" name="oficio">{OFICIOS.map((o) => <option selected={o === yo.oficio}>{o}</option>)}</select></div>
             <div class="field"><label class="label" for="experiencia">Años de experiencia</label><input class="input" id="experiencia" name="experiencia" type="number" min="0" value={yo.experiencia} /></div>
+            <div class="field span-2"><label class="label" for="lema">Frase corta para la búsqueda</label><input class="input" id="lema" name="lema" value={yo.lema} maxlength="60" placeholder="Ej. Fugas y grifería" /></div>
             <div class="field span-2"><label class="label" for="zona">Zona de trabajo</label><select class="input" id="zona" name="zona">{ZONAS.map((z) => <option selected={z === yo.zona}>{z}</option>)}</select></div>
-            <div class="field span-2"><label class="label" for="descripcion">Descripción para tus clientes</label><textarea class="input" id="descripcion" name="descripcion" rows="3" maxlength="400">{yo.descripcion}</textarea><span class="hint">Aparece en tu tarjeta de búsqueda. Sé breve y concreto.</span></div>
+            <div class="field span-2"><label class="label" for="descripcion">Descripción para tus clientes</label><textarea class="input" id="descripcion" name="descripcion" rows="3" maxlength="600">{yo.descripcion}</textarea><span class="hint">Los clientes la leen antes de solicitarte un servicio. Sé breve y concreto.</span></div>
           </div>
         </section>
       </form>
@@ -88,5 +93,6 @@ const yo = profesionista(usuario.id)!;
   .nombre { font-size: 22px; font-weight: 700; margin-top: 8px; }
   .metricas { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .metricas b { font-size: 18px; color: var(--ink); }
+  .doc:hover { text-decoration: none; border-color: var(--pri-line); }
   .doc { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--pri); }
 </style>

@@ -4,9 +4,9 @@ import PanelLayout from '../../../layouts/PanelLayout.astro';
 import PageHeader from '../../../components/ui/PageHeader.astro';
 import Icon from '../../../components/ui/Icon.astro';
 import CuentaForm from '../../../components/CuentaForm.astro';
-import { perfil } from '../../../lib/datos';
+import { datos } from '../../../lib/datos';
 
-const cuenta = perfil(Astro.params.id ?? '');
+const cuenta = await datos(Astro.locals).perfil(Astro.params.id ?? '');
 if (!cuenta) return Astro.redirect('/admin/cuentas');
 ---
 <PanelLayout rol="admin" activo="cuentas" ruta="Cuentas / Editar cuenta" titulo="Editar cuenta">

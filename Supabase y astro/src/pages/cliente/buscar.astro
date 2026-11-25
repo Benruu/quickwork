@@ -7,13 +7,13 @@ import PageHeader from '../../components/ui/PageHeader.astro';
 import Avatar from '../../components/ui/Avatar.astro';
 import Chip from '../../components/ui/Chip.astro';
 import InfoBox from '../../components/ui/InfoBox.astro';
-import { OFICIOS, ZONAS, buscarProfesionistas } from '../../lib/datos';
+import { OFICIOS, ZONAS, datos } from '../../lib/datos';
 
 const q = Astro.url.searchParams;
 const oficio = q.get('oficio') ?? 'Plomería';
 const zona = q.get('zona') ?? '';
 const minimo = Number(q.get('minimo') ?? 0);
-const resultados = buscarProfesionistas({ oficio, zona, minimo });
+const resultados = await datos(Astro.locals).buscarProfesionistas({ oficio, zona, minimo });
 
 const urlCon = (cambios: Record<string, string>) => {
   const p = new URLSearchParams({ oficio, zona, minimo: String(minimo), ...cambios });
@@ -69,7 +69,7 @@ const OPCIONES_MINIMO = [
 
     <section class="stack gap-16">
       <div class="row between">
-        <span class="strong">{resultados.length} {resultados.length === 1 ? 'profesionista' : 'profesionistas'} de {oficio.toLowerCase()}</span>
+        <span class="strong">{resultados.length} {resultados.length === 1 ? 'profesionista' : 'profesionistas'} de {oficio.toLowerCase()}{zona && ` en ${zona}`}</span>
         <span class="muted small">Mejor reputación primero</span>
       </div>
 
@@ -88,12 +88,12 @@ const OPCIONES_MINIMO = [
                 <Chip tono="verde">Perfil verificado</Chip>
                 <hr class="divider" style="width: 100%" />
                 <div class="metricas">
-                  <div class="stack"><span class="num">{p.calificacion.toFixed(1)} <span class="stars">★</span></span><span class="tiny muted">Calificación</span></div>
+                  <div class="stack"><span class="num">{p.resenas ? p.calificacion.toFixed(1) : 'Nuevo'} {p.resenas > 0 && <span class="stars">★</span>}</span><span class="tiny muted">Calificación</span></div>
                   <div class="stack" style="align-items: flex-end"><span class="num">{p.servicios}</span><span class="tiny muted">Servicios</span></div>
                 </div>
                 <span class="tiny muted">Confianza {p.confianza}/100</span>
               </article>
-              <span class="small muted">{p.lema ?? p.oficio}{p.respondeEn && ` · Responde en ${p.respondeEn}`}</span>
+              <span class="small muted">{p.lema ?? p.oficio} · {p.zona}</span>
               <a href={`/cliente/solicitar?pro=${p.id}`} class="btn btn-primary btn-lg btn-block">Solicitar servicio</a>
             </div>
           ))}

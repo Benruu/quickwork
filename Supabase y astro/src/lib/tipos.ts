@@ -1,5 +1,6 @@
 // Tipos que reflejan las tablas de supabase/schema.sql.
 // Si cambian la base de datos, actualicen aquí primero.
+// Las fechas llegan ya convertidas a la hora de la Ciudad de México con el formato "2026-11-24T16:00".
 
 export type Rol = 'cliente' | 'profesionista' | 'admin';
 
@@ -28,8 +29,8 @@ export interface UsuarioSesion {
   rol: Rol;
   nombre: string;
   iniciales: string;
-  detalle: string; // ej. "Cliente · CDMX" o "Plomero · CDMX"
-  demo: boolean;
+  detalle: string; // ej. "Cliente · Del Valle, CDMX"
+  foto?: string; // URL lista para <img>
 }
 
 export interface Perfil {
@@ -40,7 +41,11 @@ export interface Perfil {
   telefono?: string;
   zona: string;
   estado: EstadoCuenta;
-  alta: string; // fecha ISO
+  alta: string;
+  foto?: string; // URL lista para <img>
+  preferencias: Record<string, boolean>;
+  motivoRechazo?: string;
+  oficio?: string; // solo profesionistas
 }
 
 export interface Profesionista extends Perfil {
@@ -49,13 +54,12 @@ export interface Profesionista extends Perfil {
   especialidad: string; // ej. "Especialista en plomería"
   experiencia: number;
   descripcion: string;
+  lema?: string;
   calificacion: number;
   servicios: number;
   resenas: number;
-  confianza: number;
-  respondeEn?: string;
-  lema?: string; // resumen corto para la búsqueda
-  foto?: string; // URL de la foto de perfil (Supabase Storage)
+  cumplimiento: number; // % de servicios completados sin cancelar
+  confianza: number; // índice 0–100
 }
 
 export interface Concepto {
@@ -67,31 +71,55 @@ export interface Concepto {
 export interface Cotizacion {
   conceptos: Concepto[];
   notas?: string;
-  enviada: string; // fecha ISO
+  enviada: string;
   validaDias: number;
 }
 
 export interface Solicitud {
+  id: string;
   folio: string;
   titulo: string;
   oficio: string;
   descripcion: string;
   clienteId: string;
+  clienteNombre: string;
+  clienteTelefono?: string;
   profesionistaId: string;
+  profesionistaNombre: string;
   direccion: string;
-  fecha: string; // fecha y hora ISO de la visita
+  fecha: string; // fecha y hora de la visita
   estado: EstadoSolicitud;
   creada: string;
   cotizacion?: Cotizacion;
   llegada?: string;
-  avance?: number;
   motivo?: string;
+  estrellas?: number; // calificación, si ya la tiene
 }
 
 export interface CambioEstado {
   estado: EstadoSolicitud;
+  anterior?: EstadoSolicitud;
   fecha: string;
   texto: string;
+}
+
+export interface Avance {
+  fecha: string;
+  texto: string;
+  avance: number;
+  finEstimado?: string; // "17:00"
+}
+
+export interface FotoEvidencia {
+  src: string;
+  texto: string;
+  fecha: string;
+}
+
+export interface Evidencia {
+  antes?: FotoEvidencia;
+  despues?: FotoEvidencia;
+  descripcion: string;
 }
 
 export interface Resena {
@@ -100,4 +128,25 @@ export interface Resena {
   estrellas: number;
   comentario: string;
   servicio: string;
+}
+
+export interface Documento {
+  id: number;
+  tipo: 'ine' | 'certificado';
+  nombre: string;
+  mime: string;
+  tamano: number;
+  subido: string;
+  url?: string;
+}
+
+export interface Direccion {
+  id: number;
+  etiqueta: string;
+  calle: string;
+  colonia?: string;
+  alcaldia?: string;
+  cp?: string;
+  indicaciones?: string;
+  predeterminada: boolean;
 }

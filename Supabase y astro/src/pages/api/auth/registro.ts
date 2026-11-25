@@ -1,31 +1,29 @@
-// POST /api/auth/registro — alta de cliente con Supabase Auth.
-// El trigger handle_new_user() (schema.sql) crea su fila en "perfiles" con rol "cliente".
+// POST /api/auth/registro — alta de cliente.
+// La función SQL registrar_usuario() crea la cuenta en Supabase Auth y el trigger handle_new_user()
+// crea su perfil con rol "cliente". Después se inicia sesión automáticamente.
 import type { APIRoute } from 'astro';
-import { COOKIE_DEMO } from '../../../lib/auth';
-import { SITE_URL, usaSupabase } from '../../../lib/config';
-import { supabaseServidor } from '../../../lib/supabase';
 
-export const POST: APIRoute = async ({ request, cookies, redirect }) => {
+export const POST: APIRoute = async ({ request, redirect, locals }) => {
   const form = await request.formData();
+  const correo = String(form.get('correo') ?? '').trim().toLowerCase();
   const contrasena = String(form.get('contrasena') ?? '');
   if (contrasena.length < 8 || contrasena !== form.get('confirmar')) return redirect('/registro?error=contrasena', 303);
+  if (!form.get('terminos')) return redirect('/registro?error=terminos', 303);
 
-  if (!usaSupabase) {
-    // Modo demo: entra como la clienta de ejemplo.
-    cookies.set(COOKIE_DEMO, 'cliente', { path: '/', httpOnly: true, sameSite: 'lax', maxAge: 60 * 60 * 8 });
-    return redirect('/cliente', 303);
+  const supabase = locals.sb;
+  const { error } = await supabase.rpc('registrar_usuario', {
+    p_email: correo,
+    p_password: contrasena,
+    p_nombre: String(form.get('nombre') ?? '').slice(0, 80),
+    p_telefono: String(form.get('telefono') ?? '').slice(0, 20),
+    p_rol: 'cliente',
+    p_zona: String(form.get('zona') ?? '') || null,
+  });
+  if (error) {
+    const codigo = error.message.includes('ya está registrado') ? 'existe' : '1';
+    return redirect(`/registro?error=${codigo}&msg=${encodeURIComponent(error.message)}`, 303);
   }
 
-  const supabase = supabaseServidor(request, cookies);
-  const { data, error } = await supabase.auth.signUp({
-    email: String(form.get('correo')).trim(),
-    password: contrasena,
-    options: {
-      emailRedirectTo: `${SITE_URL}/login`,
-      data: { rol: 'cliente', nombre: String(form.get('nombre')).slice(0, 80), telefono: String(form.get('telefono')) },
-    },
-  });
-  if (error) return redirect(`/registro?error=${error.code === 'user_already_exists' ? 'existe' : '1'}`, 303);
-  // Si el proyecto pide confirmar el correo, no hay sesión todavía.
-  return redirect(data.session ? '/cliente' : '/login?registro=revisa-tu-correo', 303);
+  await supabase.auth.signInWithPassword({ email: correo, password: contrasena });
+  return redirect('/cliente?aviso=bienvenida', 303);
 };
